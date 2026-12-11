@@ -1,0 +1,3039 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>圓面積複合圖形互動學習平台 | 小學六年級數學</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f0fa 50%, #eef2ff 100%);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* iPad Safari 畫布觸控與明確高度設定 */
+        #geoCanvas {
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            cursor: crosshair;
+            border-radius: 1rem;
+            background: #ffffff;
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+            box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+
+        .canvas-wrapper {
+            width: 100%;
+            min-height: 360px;
+            height: clamp(360px, 46vw, 460px);
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* 橫式空格輸入框 */
+        .eq-input {
+            width: 4.6rem;
+            height: 2.75rem;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border: 2px solid #93c5fd;
+            border-radius: 0.65rem;
+            background-color: #eff6ff;
+            color: #1e3a8a;
+            transition: all 0.2s;
+        }
+        .eq-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+        }
+        .eq-input.correct {
+            border-color: #16a34a;
+            background-color: #dcfce7;
+            color: #14532d;
+        }
+        .eq-input.wrong {
+            border-color: #dc2626;
+            background-color: #fee2e2;
+            color: #7f1d1d;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col">
+
+    <!-- 頂部導覽列（含學生資料、即時秒數計時器、累積得分與英雄榜按鈕） -->
+    <header class="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <svg class="w-7 h-7 text-yellow-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-wide">圓面積複合圖形互動學習平台</h1>
+                    <p class="text-xs text-blue-100">香港小學六年級數學 • 幾何圖形互動探究</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <div id="studentBadge" class="hidden bg-white/15 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex flex-wrap items-center gap-2 border border-white/20">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="studentDisplayName">同學</span>
+                    <span class="text-blue-200">|</span>
+                    <span>用時：<span id="timerDisplay" class="font-mono text-yellow-200">0 秒</span></span>
+                    <span class="text-blue-200">|</span>
+                    <span>累積：<span id="cumulativeScoreDisplay" class="font-mono text-emerald-200">0 分</span></span>
+                </div>
+                <button type="button" onclick="toggleLeaderboardModal()" class="bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-900 font-bold px-3.5 py-2 rounded-xl shadow transition flex items-center gap-1.5 text-sm">
+                    <span>🏆</span>
+                    <span>查看英雄榜</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 自訂 Toast 提示（取代 alert） -->
+    <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+        <div id="toastContent" class="px-5 py-3 rounded-2xl shadow-xl font-bold text-white text-sm sm:text-base flex items-center gap-2 bg-slate-800">
+            <span id="toastIcon">💡</span>
+            <span id="toastMsg">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6">
+
+        <!-- 畫面 1：無劇透歡迎登入畫面 -->
+        <section id="welcomeScreen" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start animate-slide-up">
+            <!-- 左側：登入與開始挑戰 -->
+            <div class="lg:col-span-7 bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8">
+                <div class="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-3.5 py-1.5 rounded-full text-sm font-bold mb-4">
+                    <span>📐</span>
+                    <span>小六數學互動挑戰（準確度 100 分 ＋ 速度獎勵 20 分）</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-800 mb-3 leading-snug">
+                    化身幾何小偵探，<br class="sm:hidden">解開複合圖形的面積秘密！
+                </h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    請輸入你的班別、學號及姓名開始挑戰。細心觀察幾何畫布上的圖形結構與長度標示，運用手指在畫布上操作並一步步推導出正確面積！作答準確度與完成速度都會計入總分排名喔！
+                </p>
+
+                <!-- 學生資料表單（無任何解題策略劇透字眼） -->
+                <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-4 mb-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">班別與學號（如：6A 01）</label>
+                            <input type="text" id="inputClassNo" maxlength="12" placeholder="例如：6A 01"
+                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none text-base font-bold bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1.5">學生姓名</label>
+                            <input type="text" id="inputName" maxlength="15" placeholder="請輸入你的姓名"
+                                class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none text-base font-bold bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="startChallenge()" class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99] text-white font-black text-lg rounded-2xl shadow-lg shadow-blue-500/30 transition flex items-center justify-center gap-2">
+                    <span>🚀 開始挑戰</span>
+                </button>
+            </div>
+
+            <!-- 右側：即時排行榜預覽 -->
+            <div class="lg:col-span-5 bg-white rounded-3xl shadow-xl border border-slate-100 p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-black text-slate-800 flex items-center gap-2">
+                        <span>🏆</span>
+                        <span>全班即時英雄榜（Top 8）</span>
+                    </h3>
+                    <span id="cloudStatusBadgeWelcome" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">● 全班即時連線中</span>
+                </div>
+                <div id="welcomeLeaderboardList" class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                    <!-- 由 JS 動態渲染 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 畫面 2：互動解題主工作區 -->
+        <section id="workspaceScreen" class="hidden grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- 左欄（5/12）：題目與互動幾何畫布 -->
+            <div class="lg:col-span-5 bg-white rounded-3xl shadow-xl border border-slate-100 p-4 sm:p-5 flex flex-col gap-4 lg:sticky lg:top-20">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span id="questionCounterBadge" class="bg-indigo-100 text-indigo-800 text-xs font-black px-3 py-1 rounded-full">第 1 題</span>
+                        <span id="piBadge" class="bg-amber-100 text-amber-800 text-xs font-black px-3 py-1 rounded-full">取 π = 3.14</span>
+                    </div>
+                    <button type="button" onclick="confirmNewQuestion()" class="text-xs font-bold text-slate-500 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+                        <span>🔄</span>
+                        <span>換一題</span>
+                    </button>
+                </div>
+
+                <!-- 題目文字統一僅顯示簡潔問題，絕不透過文字描述圖形組成或解題方式 -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
+                    <p id="questionPromptText" class="text-base sm:text-lg font-bold text-slate-800 leading-snug">
+                        求下圖著色部分的面積。
+                    </p>
+                </div>
+
+                <!-- 互動幾何畫布容器 -->
+                <div id="canvasWrapper" class="canvas-wrapper relative bg-slate-50 rounded-2xl border-2 border-slate-200 overflow-hidden">
+                    <canvas id="geoCanvas"></canvas>
+
+                    <!-- 畫布頂部操作引導浮標 -->
+                    <div id="canvasInstructionBanner" class="hidden absolute top-3 left-3 right-3 bg-slate-900/85 backdrop-blur-sm text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-md flex items-center justify-between pointer-events-none">
+                        <span id="canvasInstructionText">請在畫布上操作</span>
+                        <span id="canvasStatusBadge" class="bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md text-xs font-black">待完成</span>
+                    </div>
+
+                    <!-- 重設畫布操作按鈕 -->
+                    <button type="button" id="resetCanvasActionBtn" onclick="resetCanvasInteraction()" class="hidden absolute bottom-3 right-3 bg-white/95 hover:bg-white text-slate-700 border border-slate-300 text-xs font-bold px-3 py-1.5 rounded-xl shadow active:scale-95 transition">
+                        ↺ 重設畫布操作
+                    </button>
+                </div>
+
+                <!-- 圖例與單位標註 -->
+                <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                    <div class="flex items-center gap-3">
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-sky-400/70 border border-sky-600 inline-block"></span> 著色部分</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-white border border-dashed border-orange-500 inline-block"></span> 空白部分</span>
+                    </div>
+                    <span id="legendUnitLabel" class="font-bold text-slate-600">長度單位：cm</span>
+                </div>
+            </div>
+
+            <!-- 右欄（7/12）：五階段鷹架推理區 -->
+            <div class="lg:col-span-7 space-y-4">
+
+                <!-- 進度指示條 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-3 sm:p-4">
+                    <div class="grid grid-cols-5 gap-1.5 text-center text-xs font-bold">
+                        <div id="prog-1" class="py-2 px-1 rounded-xl bg-blue-600 text-white transition">1. 動手與關係</div>
+                        <div id="prog-2" class="py-2 px-1 rounded-xl bg-slate-100 text-slate-400 transition">2. 圖形與公式</div>
+                        <div id="prog-3" class="py-2 px-1 rounded-xl bg-slate-100 text-slate-400 transition">3. 扇形比例</div>
+                        <div id="prog-4" class="py-2 px-1 rounded-xl bg-slate-100 text-slate-400 transition">4. 橫式與計算</div>
+                        <div id="prog-5" class="py-2 px-1 rounded-xl bg-slate-100 text-slate-400 transition">5. 核對成績</div>
+                    </div>
+                </div>
+
+                <!-- ==================== 步驟一：動手操作與圖形關係 ==================== -->
+                <div id="step1Card" class="bg-white rounded-3xl shadow-xl border-2 border-blue-500 p-5 sm:p-6 animate-slide-up">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-black px-3 py-1 rounded-full">步驟 1 / 5（20分）</span>
+                        <span class="text-xs font-bold text-slate-400">觀察圖形結構並進行操作</span>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-2">
+                        先在左側畫布動手操作，再選擇合適的解題策略！
+                    </h3>
+                    <p id="step1LeadPrompt" class="text-sm text-slate-600 mb-4">
+                        觀察左側圖形：你可以直接用手指在畫布上畫直線切割，或者按住空白圖形拖曳到右側虛線框內。
+                    </p>
+
+                    <!-- 畫布操作狀態提示卡 -->
+                    <div id="step1CanvasStatusBox" class="rounded-2xl p-4 mb-4 border-2 border-blue-200 bg-blue-50/60 transition-all">
+                        <div class="flex items-start gap-3">
+                            <span id="step1ActionIcon" class="text-2xl">👆</span>
+                            <div class="flex-1">
+                                <h4 id="step1ActionTitle" class="font-black text-base text-slate-800">請先在左側畫布完成操作</h4>
+                                <p id="step1ActionDesc" class="text-sm text-slate-600 mt-0.5">完成畫布切割或拖曳空白圖形後，即可在下方選擇對應的解題關係。</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 策略與關係雙按鈕（完成畫布操作後啟用，亦允許先選再操作） -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                        <button type="button" id="btnChooseSplit" onclick="selectStrategyRelation('split')"
+                            class="p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50 text-left transition active:scale-[0.98]">
+                            <div class="flex items-center gap-2.5 mb-1">
+                                <span class="text-2xl">✂️</span>
+                                <span class="text-base sm:text-lg font-black text-slate-800">分割法（兩部分面積相加）</span>
+                            </div>
+                            <p class="text-xs text-slate-600">把複合圖形切成兩個基本圖形，再將兩部分面積加起來。</p>
+                        </button>
+
+                        <button type="button" id="btnChooseFill" onclick="selectStrategyRelation('fill')"
+                            class="p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-slate-50 text-left transition active:scale-[0.98]">
+                            <div class="flex items-center gap-2.5 mb-1">
+                                <span class="text-2xl">🧩</span>
+                                <span class="text-base sm:text-lg font-black text-slate-800">填補法（大圖形減去空白部分）</span>
+                            </div>
+                            <p class="text-xs text-slate-600">用外圍大圖形的面積，減去被挖空的白色部分面積。</p>
+                        </button>
+                    </div>
+
+                    <div id="relationConfirmedBanner" class="hidden mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-sm sm:text-base font-black text-emerald-800"></div>
+
+                    <!-- 步驟一按需提示按鈕 -->
+                    <div class="mb-4">
+                        <button type="button" onclick="requestHint(1)" class="text-xs sm:text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                            <span>💡</span>
+                            <span>需要提示嗎？</span>
+                        </button>
+                        <div id="hintBox-1" class="hidden mt-2.5 bg-amber-50/90 border-l-4 border-amber-400 p-3.5 rounded-r-xl text-sm text-slate-700 animate-slide-up">
+                            <div id="hintEncourage-1" class="font-black text-amber-800 mb-1"></div>
+                            <div id="hintContent-1" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnConfirmStep1" disabled onclick="confirmStep1()"
+                        class="w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed">
+                        請先完成畫布操作與策略選擇 ➔
+                    </button>
+                </div>
+
+                <!-- ==================== 步驟二：兩階段（2A 辨認基本圖形 ➔ 2B 配對計算公式） ==================== -->
+                <div id="step2Card" class="hidden bg-white rounded-3xl shadow-xl border-2 border-blue-500 p-5 sm:p-6 animate-slide-up">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-black px-3 py-1 rounded-full">步驟 2 / 5（20分）</span>
+                        <span class="text-xs font-bold text-emerald-600" id="step1DoneSummary">✓ 已確定圖形關係</span>
+                    </div>
+
+                    <!-- 階段 2A：純圖形名稱勾選（不直接顯示公式） -->
+                    <div id="step2ASection">
+                        <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-1">
+                            步驟 2A：這個複合圖形是由哪<span class="text-blue-600 underline decoration-2">兩個</span>基本圖形組成的？
+                        </h3>
+                        <p class="text-sm text-slate-500 mb-4">請勾選 2 種基本圖形，確認後再為它們配對各自的面積公式：</p>
+
+                        <div class="grid grid-cols-2 gap-3 mb-4" id="shapeOptionsGrid">
+                            <button type="button" data-shape="triangle" onclick="toggleShapeOption('triangle')"
+                                class="shape-opt-btn p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-blue-400 text-left transition flex items-center justify-between">
+                                <div class="font-black text-base sm:text-lg text-slate-800">🔺 三角形</div>
+                                <span class="opt-check w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center text-xs font-bold"></span>
+                            </button>
+
+                            <button type="button" data-shape="square" onclick="toggleShapeOption('square')"
+                                class="shape-opt-btn p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-blue-400 text-left transition flex items-center justify-between">
+                                <div class="font-black text-base sm:text-lg text-slate-800">🟧 正方形</div>
+                                <span class="opt-check w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center text-xs font-bold"></span>
+                            </button>
+
+                            <button type="button" data-shape="rectangle" onclick="toggleShapeOption('rectangle')"
+                                class="shape-opt-btn p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-blue-400 text-left transition flex items-center justify-between">
+                                <div class="font-black text-base sm:text-lg text-slate-800">🟦 長方形</div>
+                                <span class="opt-check w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center text-xs font-bold"></span>
+                            </button>
+
+                            <button type="button" data-shape="circle" onclick="toggleShapeOption('circle')"
+                                class="shape-opt-btn p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-blue-400 text-left transition flex items-center justify-between">
+                                <div class="font-black text-base sm:text-lg text-slate-800">🟡 圓形</div>
+                                <span class="opt-check w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center text-xs font-bold"></span>
+                            </button>
+                        </div>
+
+                        <button type="button" id="btnConfirmShapeSelection" onclick="confirmShapeSelection()" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-black text-base rounded-2xl shadow transition mb-4">
+                            確認基本圖形 ➔
+                        </button>
+                    </div>
+
+                    <!-- 階段 2B：為選出的兩個基本圖形逐一配對計算公式（4 選 1 卡片） -->
+                    <div id="step2BSection" class="hidden border-t-2 border-slate-100 pt-4 mt-2 animate-slide-up">
+                        <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-1">
+                            步驟 2B：請為選出的兩個基本圖形配對正確的<span class="text-blue-600">面積公式</span>！
+                        </h3>
+                        <p class="text-sm text-slate-500 mb-4">留意分辨「面積公式」與「周界公式」，兩個圖形都配對正確才能進入下一步：</p>
+
+                        <div id="formulaMatchContainer" class="space-y-4 mb-4">
+                            <!-- 由 renderFormulaMatchingUI() 動態生成兩張獨立的公式配對卡片 -->
+                        </div>
+
+                        <button type="button" onclick="confirmFormulaMatching()" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-base rounded-2xl shadow transition mb-4">
+                            確認公式配對 ➔
+                        </button>
+                    </div>
+
+                    <!-- 步驟二按需提示按鈕 -->
+                    <div>
+                        <button type="button" onclick="requestHint(2)" class="text-xs sm:text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                            <span>💡</span>
+                            <span>需要提示嗎？</span>
+                        </button>
+                        <div id="hintBox-2" class="hidden mt-2.5 bg-amber-50/90 border-l-4 border-amber-400 p-3.5 rounded-r-xl text-sm text-slate-700 animate-slide-up">
+                            <div id="hintEncourage-2" class="font-black text-amber-800 mb-1"></div>
+                            <div id="hintContent-2" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 步驟三：扇形比例修正（1/4、1/2、3/4、1） ==================== -->
+                <div id="step3Card" class="hidden bg-white rounded-3xl shadow-xl border-2 border-blue-500 p-5 sm:p-6 animate-slide-up">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-black px-3 py-1 rounded-full">步驟 3 / 5（15分）</span>
+                        <span class="text-xs font-bold text-emerald-600">✓ 已完成公式配對</span>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-1">
+                        圖中的圓形部分是整個圓的幾分之幾？
+                    </h3>
+                    <p class="text-sm text-slate-500 mb-4">請選擇正確比例以修正圓面積公式：</p>
+
+                    <!-- 四個比例選項：1/4、1/2、3/4、1（不含任何角度文字標示） -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+                        <button type="button" onclick="selectFraction('1/4')" id="frac-1/4"
+                            class="frac-btn p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-400 text-center transition active:scale-95">
+                            <svg class="w-11 h-11 mx-auto mb-1.5 text-indigo-600" viewBox="0 0 48 48">
+                                <circle cx="24" cy="24" r="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                <path d="M24,24 L24,6 A18,18 0 0,1 42,24 Z" fill="currentColor"/>
+                            </svg>
+                            <div class="text-lg font-black text-slate-800">1/4</div>
+                            <div class="text-xs text-slate-500">四分一個圓</div>
+                        </button>
+
+                        <button type="button" onclick="selectFraction('1/2')" id="frac-1/2"
+                            class="frac-btn p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-400 text-center transition active:scale-95">
+                            <svg class="w-11 h-11 mx-auto mb-1.5 text-indigo-600" viewBox="0 0 48 48">
+                                <circle cx="24" cy="24" r="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                <path d="M24,6 A18,18 0 0,1 24,42 Z" fill="currentColor"/>
+                            </svg>
+                            <div class="text-lg font-black text-slate-800">1/2</div>
+                            <div class="text-xs text-slate-500">半個圓</div>
+                        </button>
+
+                        <button type="button" onclick="selectFraction('3/4')" id="frac-3/4"
+                            class="frac-btn p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-400 text-center transition active:scale-95">
+                            <svg class="w-11 h-11 mx-auto mb-1.5 text-indigo-600" viewBox="0 0 48 48">
+                                <circle cx="24" cy="24" r="18" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                <path d="M24,24 L24,6 A18,18 0 1,1 6,24 Z" fill="currentColor"/>
+                            </svg>
+                            <div class="text-lg font-black text-slate-800">3/4</div>
+                            <div class="text-xs text-slate-500">四分三個圓</div>
+                        </button>
+
+                        <button type="button" onclick="selectFraction('1')" id="frac-1"
+                            class="frac-btn p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-400 text-center transition active:scale-95">
+                            <svg class="w-11 h-11 mx-auto mb-1.5 text-indigo-600" viewBox="0 0 48 48">
+                                <circle cx="24" cy="24" r="18" fill="currentColor"/>
+                            </svg>
+                            <div class="text-lg font-black text-slate-800">1</div>
+                            <div class="text-xs text-slate-500">整個圓</div>
+                        </button>
+                    </div>
+
+                    <!-- 步驟三按需提示按鈕 -->
+                    <div class="mb-4">
+                        <button type="button" onclick="requestHint(3)" class="text-xs sm:text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                            <span>💡</span>
+                            <span>需要提示嗎？</span>
+                        </button>
+                        <div id="hintBox-3" class="hidden mt-2.5 bg-amber-50/90 border-l-4 border-amber-400 p-3.5 rounded-r-xl text-sm text-slate-700 animate-slide-up">
+                            <div id="hintEncourage-3" class="font-black text-amber-800 mb-1"></div>
+                            <div id="hintContent-3" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- 比例修正預覽框 -->
+                    <div id="formulaCorrectionBox" class="hidden bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 mb-4">
+                        <div class="text-xs font-bold text-indigo-700 mb-1">🔄 圓面積公式已修正為：</div>
+                        <div class="text-sm text-slate-500 line-through mb-1">原公式：半徑 × 半徑 × π</div>
+                        <div id="correctedCircleFormulaText" class="text-lg font-black text-indigo-900"></div>
+                    </div>
+
+                    <button type="button" id="btnConfirmStep3" disabled onclick="confirmStep3()"
+                        class="w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed">
+                        確認比例修正，進入橫式計算 ➔
+                    </button>
+                </div>
+
+                <!-- ==================== 步驟四：橫式算式與數值計算（支援交換性質 + 錯誤訂正重答） ==================== -->
+                <div id="step4Card" class="hidden bg-white rounded-3xl shadow-xl border-2 border-blue-500 p-5 sm:p-6 animate-slide-up">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-black px-3 py-1 rounded-full">步驟 4 / 5（45分）</span>
+                        <span id="step4PiReminder" class="text-xs font-black bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg">本題取 π = 3.14</span>
+                    </div>
+
+                    <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-3">
+                        請根據圖形長度填寫橫式數據並計算面積：
+                    </h3>
+
+                    <!-- 純啟發式按需提示區（絕不透露答案或題目數字） -->
+                    <div class="mb-4">
+                        <button type="button" onclick="requestHint(4)" class="text-xs sm:text-sm font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+                            <span>💡</span>
+                            <span>需要提示嗎？</span>
+                        </button>
+                        <div id="hintBox-4" class="hidden mt-2.5 bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-300 rounded-2xl p-4 animate-slide-up">
+                            <div id="hintEncourage-4" class="text-sm font-black text-amber-800 mb-1"></div>
+                            <div id="fullFormulaGuideText" class="text-base font-black text-slate-800 leading-relaxed mb-1"></div>
+                            <div id="hintContent-4" class="text-sm text-slate-700 leading-relaxed"></div>
+                        </div>
+                    </div>
+
+                    <!-- 橫式數據填寫區（無任何數字或算式範例） -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 mb-4">
+                        <div class="text-sm font-bold text-slate-700 mb-3">填寫橫式數據（支援乘法交換性質，同一組乘法內的因數可按任意順序填寫）：</div>
+                        <div id="equationInputsContainer" class="flex flex-wrap items-center gap-2 text-lg sm:text-xl font-black text-slate-800 leading-loose">
+                            <!-- 由 JS 動態生成空格 -->
+                        </div>
+                    </div>
+
+                    <!-- 最終面積結果與單位選擇（絕不含立方單位） -->
+                    <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 sm:p-5 mb-4">
+                        <div class="text-sm font-bold text-slate-700 mb-3">計算最終面積並選擇單位：</div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="text-xl font-black text-slate-800">＝</span>
+                            <input type="number" step="any" id="finalAnswerInput" placeholder="輸入計算結果"
+                                class="w-40 sm:w-48 h-12 px-4 text-center text-xl font-black border-2 border-blue-400 rounded-xl bg-white text-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+
+                            <select id="unitSelect" class="h-12 px-4 text-lg font-black border-2 border-blue-400 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-500/20">
+                                <option value="">請選擇單位</option>
+                                <option value="cm">cm</option>
+                                <option value="cm²">cm²</option>
+                                <option value="m">m</option>
+                                <option value="m²">m²</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 錯誤訂正重答引導區（只標紅錯項與說明錯因方向，不直接顯示正確答案） -->
+                    <div id="step4RetryFeedbackBox" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 mb-4 animate-slide-up">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-base font-black text-rose-800 flex items-center gap-1.5">
+                                <span>🔄</span>
+                                <span>部分項目需要訂正（已保留填對的格子，請修改紅色項目後再核對）：</span>
+                            </span>
+                            <span id="retryCountBadge" class="text-xs font-black bg-rose-200 text-rose-900 px-2.5 py-1 rounded-full">第 1 次訂正</span>
+                        </div>
+                        <ul id="step4RetryHintsList" class="space-y-1.5 text-sm text-rose-900 font-medium mb-3"></ul>
+                        <div class="text-right">
+                            <button type="button" onclick="forceFinishAndShowSolution()" class="text-xs font-bold text-slate-600 hover:text-rose-700 underline">
+                                查看完整解答並結束本題 ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnSubmitStep4" onclick="submitAndGrade()" class="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] text-white font-black text-lg rounded-2xl shadow-lg shadow-emerald-500/30 transition flex items-center justify-center gap-2">
+                        <span>✅ 提交並核對答案</span>
+                    </button>
+                </div>
+
+                <!-- ==================== 步驟五：批改結果與成績單 ==================== -->
+                <div id="step5Card" class="hidden bg-white rounded-3xl shadow-xl border-2 border-emerald-500 p-5 sm:p-6 animate-slide-up">
+                    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-5">
+                        <div>
+                            <span class="bg-emerald-100 text-emerald-800 text-xs font-black px-3 py-1 rounded-full">步驟 5 / 5 • 本題完成</span>
+                            <h3 id="resultHeadline" class="text-2xl font-black text-slate-800 mt-1.5">太棒了！挑戰完成！</h3>
+                            <p id="resultSubline" class="text-sm text-slate-500">本題總分（含速度獎勵）已自動登錄至學習英雄榜。</p>
+                        </div>
+                        <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white px-6 py-3 rounded-2xl text-center shadow-md">
+                            <div class="text-xs font-bold text-blue-200">本題綜合得分</div>
+                            <div class="text-3xl sm:text-4xl font-black"><span id="finalScoreDisplay">120</span><span class="text-base font-bold"> / 120</span></div>
+                            <div id="timeBonusSubBadge" class="text-xs font-bold text-yellow-300 mt-0.5">準確度 100 分 ＋ 速度獎勵 +20 分</div>
+                        </div>
+                    </div>
+
+                    <!-- 分項得分明細 -->
+                    <div class="space-y-2.5 mb-5" id="scoreBreakdownList"></div>
+
+                    <!-- 若使用「查看完整解答並結束本題」，列出未訂正項目回顧 -->
+                    <div id="errorDiagnosticsBox" class="hidden bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 mb-5">
+                        <div class="text-base font-black text-rose-800 mb-2 flex items-center gap-1.5">
+                            <span>🔍</span>
+                            <span>未訂正項目回顧：</span>
+                        </div>
+                        <ul id="errorDiagnosticsList" class="space-y-2 text-sm text-rose-900 font-medium"></ul>
+                    </div>
+
+                    <!-- 標準算式與詳解 -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-5">
+                        <div class="text-sm font-black text-slate-700 mb-2">📖 本題標準算式與詳解：</div>
+                        <div id="officialSolutionBox" class="text-sm sm:text-base text-slate-800 space-y-1 font-medium"></div>
+                    </div>
+
+                    <!-- 下一步按鈕 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" onclick="startNextRandomQuestion()" class="py-3.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-base rounded-2xl shadow transition flex items-center justify-center gap-2">
+                            <span>🎲 繼續挑戰下一題</span>
+                        </button>
+                        <button type="button" onclick="toggleLeaderboardModal()" class="py-3.5 bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-900 font-black text-base rounded-2xl shadow transition flex items-center justify-center gap-2">
+                            <span>🏆 查看學習英雄榜</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- 排行榜彈出視窗 (Modal) -->
+    <div id="leaderboardModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden animate-slide-up">
+            <div class="bg-gradient-to-r from-amber-400 to-yellow-500 p-5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-3xl">🏆</span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="text-xl font-black text-slate-900">小六數學 • 全班即時英雄榜</h3>
+                            <span id="cloudStatusBadgeModal" class="text-xs font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">全班同步中</span>
+                        </div>
+                        <p class="text-xs font-bold text-amber-900 mt-0.5">按單題總得分（準確度 100 分 ＋ 速度獎勵 20 分）由高至低即時排名</p>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleLeaderboardModal()" class="w-9 h-9 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center font-black text-slate-900 transition">✕</button>
+            </div>
+
+            <!-- 班別篩選列 -->
+            <div class="px-5 py-3 bg-amber-50/70 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5" id="classFilterContainer">
+                    <span class="text-xs font-black text-slate-600 mr-1">篩選班別：</span>
+                    <button type="button" onclick="setLeaderboardClassFilter('ALL')" data-filter="ALL" class="lb-filter-btn px-3 py-1 rounded-lg text-xs font-black bg-slate-800 text-white">全部班別</button>
+                </div>
+                <span id="leaderboardCountLabel" class="text-xs font-bold text-slate-500">共 0 筆紀錄</span>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b-2 border-slate-200 text-xs font-black text-slate-500">
+                            <th class="py-2.5 px-2">排名</th>
+                            <th class="py-2.5 px-2">班別學號 / 姓名</th>
+                            <th class="py-2.5 px-2">題型</th>
+                            <th class="py-2.5 px-2 text-right">用時</th>
+                            <th class="py-2.5 px-2 text-right">準確／速度</th>
+                            <th class="py-2.5 px-2 text-right">總得分</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modalLeaderboardBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- 由 JS 動態填充 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 底部老師管理密碼清空區 -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnShowTeacherClear" onclick="toggleTeacherClearBox()" class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-xl transition">
+                        🗑️ 老師清空全班排行榜
+                    </button>
+                    <div id="teacherClearBox" class="hidden flex items-center gap-1.5">
+                        <input type="password" id="teacherAdminPwd" placeholder="輸入管理密碼" class="w-32 px-2.5 py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-rose-500">
+                        <button type="button" onclick="confirmClearAllLeaderboard()" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-lg">確認清空</button>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleLeaderboardModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-sm">關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * ============================================================================
+         * 圓面積複合圖形互動學習平台（全班連線即時同步版 + 零重疊幾何引擎）
+         * ============================================================================
+         */
+
+        // -------------------- 0. 雲端全班連線引擎（Firebase Firestore + 離線備援） --------------------
+        const CLOUD_STATE = {
+            enabled: false,
+            db: null,
+            auth: null,
+            user: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'p6-circle-area-default',
+            records: [],
+            selectedClassFilter: 'ALL',
+            unsubscribe: null
+        };
+
+        async function initCloudSync() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    throw new Error('No cloud config');
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                CLOUD_STATE.auth = getAuth(app);
+                CLOUD_STATE.db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(CLOUD_STATE.auth, __initial_auth_token);
+                    CLOUD_STATE.user = cred.user;
+                } else {
+                    const cred = await signInAnonymously(CLOUD_STATE.auth);
+                    CLOUD_STATE.user = cred.user;
+                }
+
+                if (!CLOUD_STATE.user) throw new Error('Auth failed');
+
+                CLOUD_STATE.enabled = true;
+                updateCloudStatusUI(true);
+                subscribeCloudLeaderboard();
+            } catch (err) {
+                CLOUD_STATE.enabled = false;
+                updateCloudStatusUI(false);
+                CLOUD_STATE.records = getLocalFallbackData();
+                renderLeaderboards();
+            }
+        }
+
+        function updateCloudStatusUI(isOnline) {
+            const wBadge = document.getElementById('cloudStatusBadgeWelcome');
+            const mBadge = document.getElementById('cloudStatusBadgeModal');
+            if (isOnline) {
+                if (wBadge) {
+                    wBadge.textContent = '● 全班即時連線中';
+                    wBadge.className = 'text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg';
+                }
+                if (mBadge) {
+                    mBadge.textContent = '全班同步中';
+                    mBadge.className = 'text-xs font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full';
+                }
+            } else {
+                if (wBadge) {
+                    wBadge.textContent = '● 本機備援模式';
+                    wBadge.className = 'text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg';
+                }
+                if (mBadge) {
+                    mBadge.textContent = '本機模式';
+                    mBadge.className = 'text-xs font-black bg-amber-700 text-white px-2.5 py-0.5 rounded-full';
+                }
+            }
+        }
+
+        function subscribeCloudLeaderboard() {
+            if (!CLOUD_STATE.enabled || !CLOUD_STATE.user || !CLOUD_STATE.db) return;
+            const colRef = collection(CLOUD_STATE.db, 'artifacts', CLOUD_STATE.appId, 'public', 'data', 'leaderboard');
+
+            CLOUD_STATE.unsubscribe = onSnapshot(
+                colRef,
+                (snapshot) => {
+                    const list = [];
+                    snapshot.forEach((docSnap) => {
+                        list.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    list.sort((a, b) => {
+                        if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+                        return (a.seconds || 9999) - (b.seconds || 9999);
+                    });
+                    CLOUD_STATE.records = list;
+                    renderLeaderboards();
+                },
+                (error) => {
+                    CLOUD_STATE.enabled = false;
+                    updateCloudStatusUI(false);
+                    CLOUD_STATE.records = getLocalFallbackData();
+                    renderLeaderboards();
+                }
+            );
+        }
+
+        // -------------------- 1. 全域狀態與常量定義 --------------------
+        const STATE = {
+            studentClassNo: '',
+            studentName: '',
+            questionCount: 0,
+            cumulativeScore: 0,
+            currentQuestion: null,
+            startTime: null,
+            timerInterval: null,
+            elapsedSeconds: 0,
+
+            canvasActionDone: false,
+            chosenStrategy: null,
+            selectedShapes: [],
+            matchedFormulas: {},
+            selectedFraction: null,
+            step1Attempts: 0,
+            step2Attempts: 0,
+            step3Attempts: 0,
+            step4Attempts: 0,
+            showSplitGuideHint: false,
+            isGraded: false
+        };
+
+        const ENCOURAGEMENTS = [
+            '💪 別氣餒！你已經邁出思考的第一步，試著觀察以下線索：',
+            '🌟 沒關係，幾何圖形需要細心觀察，老師給你一個思考方向：',
+            '🚀 你做得很棒！再調整一下思路就能完全掌握了：',
+            '👏 勇敢嘗試就是最好的學習！一起來檢查圖形的關鍵特徵：'
+        ];
+
+        const SHAPE_FORMULA_CATALOG = {
+            triangle: {
+                name: '🔺 三角形',
+                correctFormula: '底 × 高 ÷ 2',
+                options: [
+                    '底 × 高 ÷ 2',
+                    '底 × 高',
+                    '底 + 高 + 斜邊',
+                    '邊長 × 邊長'
+                ]
+            },
+            square: {
+                name: '🟧 正方形',
+                correctFormula: '邊長 × 邊長',
+                options: [
+                    '邊長 × 邊長',
+                    '邊長 × 4',
+                    '邊長 × 2',
+                    '底 × 高 ÷ 2'
+                ]
+            },
+            rectangle: {
+                name: '🟦 長方形',
+                correctFormula: '長 × 闊',
+                options: [
+                    '長 × 闊',
+                    '(長 + 闊) × 2',
+                    '長 × 闊 ÷ 2',
+                    '長 + 闊'
+                ]
+            },
+            circle: {
+                name: '🟡 圓形',
+                correctFormula: '半徑 × 半徑 × π',
+                options: [
+                    '半徑 × 半徑 × π',
+                    '直徑 × π',
+                    '2 × 半徑 × π',
+                    '半徑 × π'
+                ]
+            }
+        };
+
+        const CANVAS_INTERACTION = {
+            isDrawingLine: false,
+            lineStart: null,
+            lineEnd: null,
+            splitProgress: 0,
+            targetSplitLine: null,
+            isDraggingCutout: false,
+            dragStartMouse: null,
+            cutoutOffset: { x: 0, y: 0 },
+            cutoutExtracted: false,
+            cutoutBounds: null,
+            dropZone: null
+        };
+
+        /**
+         * 嚴格限定圓周率、半徑組合與隨機長度單位（cm 或 m）：
+         * - 當 π = 22/7 時，半徑 r 只能是 7 或 14（直徑 d 為 14 或 28）
+         * - 當 π = 3.14 時，半徑 r 只能是 5 或 10（直徑 d 為 10 或 20）
+         * - 單位隨機為 'cm' 或 'm'
+         */
+        function pickCircleParams() {
+            const useFractionPi = Math.random() < 0.5;
+            const unit = Math.random() < 0.5 ? 'cm' : 'm';
+            const areaUnit = unit === 'm' ? 'm²' : 'cm²';
+            if (useFractionPi) {
+                const r = Math.random() < 0.5 ? 7 : 14;
+                const d = r * 2;
+                return {
+                    piType: '22/7',
+                    piLabel: '22/7',
+                    piVal: 22 / 7,
+                    d: d,
+                    r: r,
+                    unit: unit,
+                    areaUnit: areaUnit
+                };
+            } else {
+                const r = Math.random() < 0.5 ? 5 : 10;
+                const d = r * 2;
+                return {
+                    piType: '3.14',
+                    piLabel: '3.14',
+                    piVal: 3.14,
+                    d: d,
+                    r: r,
+                    unit: unit,
+                    areaUnit: areaUnit
+                };
+            }
+        }
+
+        // -------------------- 2. 隨機 6 種零重疊複合圖形題型生成器 --------------------
+        const QUESTION_TEMPLATES = [
+            // 【題型 1：分割法】正方形 + 右側 1/4 圓（沿正方形右側垂直邊無縫相接，零重疊）
+            {
+                id: 'split_square_quarter',
+                strategy: 'split',
+                title: '正方形拼合 1/4 圓',
+                shapes: ['square', 'circle'],
+                fraction: '1/4',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const s = cp.r; // 正方形邊長 = 1/4 圓半徑，無縫貼合
+                    const sqArea = s * s;
+                    const qCircleArea = 0.25 * cp.piVal * cp.r * cp.r;
+                    const ans = Number((sqArea + qCircleArea).toFixed(2));
+                    return {
+                        ...cp, s, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '分割法：著色面積 ＝ 正方形面積 ＋ 1/4 圓面積',
+                        formulaGuide: '正方形面積（邊長 × 邊長） ＋ 1/4 圓面積（半徑 × 半徑 × π × 1/4，乘法次序可互換）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '請查看正方形的邊長標示' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '正方形面積是邊長自乘兩次' },
+                            { type: 'text', value: '＋' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '1/4 圓的半徑', hint: '1/4 圓的半徑與正方形邊長相等' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '1/4 圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.25, isFrac: true, label: '扇形比例', hint: '請檢查扇形佔整個圓的幾分之幾' }
+                        ],
+                        solutionLines: [
+                            `1. 正方形面積 ＝ ${s} × ${s} ＝ ${sqArea} (${cp.areaUnit})`,
+                            `2. 1/4 圓面積 ＝ ${cp.r} × ${cp.r} × ${cp.piLabel} × 1/4 ＝ ${Number(qCircleArea.toFixed(2))} (${cp.areaUnit})`,
+                            `3. 著色總面積 ＝ ${sqArea} ＋ ${Number(qCircleArea.toFixed(2))} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            },
+
+            // 【題型 2：分割法】長方形 + 右側 1/2 圓（沿長方形右側垂直邊無縫相接，零重疊）
+            {
+                id: 'split_rect_half',
+                strategy: 'split',
+                title: '長方形拼合半圓',
+                shapes: ['rectangle', 'circle'],
+                fraction: '1/2',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const rectW = cp.r + 4;
+                    const rectH = cp.d; // 長方形高 = 半圓直徑
+                    const rectArea = rectW * rectH;
+                    const halfCircleArea = 0.5 * cp.piVal * cp.r * cp.r;
+                    const ans = Number((rectArea + halfCircleArea).toFixed(2));
+                    return {
+                        ...cp, rectW, rectH, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '分割法：著色面積 ＝ 長方形面積 ＋ 1/2 圓面積',
+                        formulaGuide: '長方形面積（長 × 闊） ＋ 1/2 圓面積（半徑 × 半徑 × π × 1/2，乘法次序可互換）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'rect_term', expected: rectW, label: '長方形的長', hint: '請查看長方形的水平長度標示' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'rect_term', expected: rectH, label: '長方形的闊', hint: '請查看長方形的垂直邊長（即半圓直徑）' },
+                            { type: 'text', value: '＋' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '半圓的半徑', hint: `半圓直徑為 ${cp.d} ${cp.unit}，請先除以 2 求出半徑` },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '半圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.5, isFrac: true, label: '扇形比例', hint: '請檢查半圓佔整個圓的幾分之幾' }
+                        ],
+                        solutionLines: [
+                            `1. 長方形面積 ＝ ${rectW} × ${rectH} ＝ ${rectArea} (${cp.areaUnit})`,
+                            `2. 半圓半徑 ＝ ${cp.d} ÷ 2 ＝ ${cp.r} (${cp.unit})`,
+                            `3. 1/2 圓面積 ＝ ${cp.r} × ${cp.r} × ${cp.piLabel} × 1/2 ＝ ${Number(halfCircleArea.toFixed(2))} (${cp.areaUnit})`,
+                            `4. 著色總面積 ＝ ${rectArea} ＋ ${Number(halfCircleArea.toFixed(2))} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            },
+
+            // 【題型 3：分割法】3/4 圓（佔第一、二、三象限）+ 正方形（佔第四象限，完全不重疊！）
+            {
+                id: 'split_three_quarter_square',
+                strategy: 'split',
+                title: '3/4 圓拼合正方形',
+                shapes: ['circle', 'square'],
+                fraction: '3/4',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const r = cp.r;
+                    const s = r; // 正方形邊長 = 圓的半徑，佔據右下象限，與 3/4 圓兩條半徑邊完全貼合、互不重疊
+                    const tqArea = 0.75 * cp.piVal * r * r;
+                    const sqArea = s * s;
+                    const ans = Number((tqArea + sqArea).toFixed(2));
+                    return {
+                        ...cp, r, s, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '分割法：著色面積 ＝ 3/4 圓面積 ＋ 正方形面積',
+                        formulaGuide: '3/4 圓面積（半徑 × 半徑 × π × 3/4，次序可互換） ＋ 正方形面積（邊長 × 邊長）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '3/4 圓的半徑', hint: '請查看圖中標示的圓半徑長度' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '3/4 圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.75, isFrac: true, label: '扇形比例', hint: '請檢查扇形佔整個圓的幾分之幾' },
+                            { type: 'text', value: '＋' },
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '右下角正方形的邊長與圓的半徑相等' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '正方形面積是邊長自乘兩次' }
+                        ],
+                        solutionLines: [
+                            `1. 3/4 圓面積 ＝ ${r} × ${r} × ${cp.piLabel} × 3/4 ＝ ${Number(tqArea.toFixed(2))} (${cp.areaUnit})`,
+                            `2. 正方形面積 ＝ ${s} × ${s} ＝ ${sqArea} (${cp.areaUnit})`,
+                            `3. 著色總面積 ＝ ${Number(tqArea.toFixed(2))} ＋ ${sqArea} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            },
+
+            // 【題型 4：分割法】直角三角形 + 右側 1/2 圓（沿垂直邊無縫相接，零重疊）
+            {
+                id: 'split_triangle_half',
+                strategy: 'split',
+                title: '直角三角形拼合半圓',
+                shapes: ['triangle', 'circle'],
+                fraction: '1/2',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const r = cp.r;
+                    const base = cp.d; // 三角形垂直底邊 = 半圓直徑
+                    const height = r + 3;
+                    const triArea = (base * height) / 2;
+                    const halfArea = 0.5 * cp.piVal * r * r;
+                    const ans = Number((triArea + halfArea).toFixed(2));
+                    return {
+                        ...cp, base, height, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '分割法：著色面積 ＝ 三角形面積 ＋ 1/2 圓面積',
+                        formulaGuide: '三角形面積（底 × 高 ÷ 2） ＋ 1/2 圓面積（半徑 × 半徑 × π × 1/2，次序可互換）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'tri_term', expected: base, label: '三角形的底', hint: '請查看三角形的垂直底邊長度（即半圓直徑）' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'tri_term', expected: height, label: '三角形的高', hint: '請查看三角形的水平高度標示' },
+                            { type: 'text', value: '÷ 2' },
+                            { type: 'text', value: '＋' },
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '半圓的半徑', hint: `半圓直徑為 ${cp.d} ${cp.unit}，請先除以 2 求出半徑` },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '半圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.5, isFrac: true, label: '扇形比例', hint: '請檢查半圓佔整個圓的幾分之幾' }
+                        ],
+                        solutionLines: [
+                            `1. 三角形面積 ＝ ${base} × ${height} ÷ 2 ＝ ${triArea} (${cp.areaUnit})`,
+                            `2. 半圓半徑 ＝ ${cp.d} ÷ 2 ＝ ${r} (${cp.unit})`,
+                            `3. 1/2 圓面積 ＝ ${r} × ${r} × ${cp.piLabel} × 1/2 ＝ ${Number(halfArea.toFixed(2))} (${cp.areaUnit})`,
+                            `4. 著色總面積 ＝ ${triArea} ＋ ${Number(halfArea.toFixed(2))} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            },
+
+            // 【題型 5：填補法】正方形減去 1/4 圓
+            {
+                id: 'fill_square_minus_quarter',
+                strategy: 'fill',
+                title: '正方形減去 1/4 圓',
+                shapes: ['square', 'circle'],
+                fraction: '1/4',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const s = cp.d;
+                    const r = cp.r;
+                    const sqArea = s * s;
+                    const qArea = 0.25 * cp.piVal * r * r;
+                    const ans = Number((sqArea - qArea).toFixed(2));
+                    return {
+                        ...cp, s, r, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '填補法：著色面積 ＝ 正方形面積 － 1/4 圓面積',
+                        formulaGuide: '正方形面積（邊長 × 邊長） － 1/4 圓面積（半徑 × 半徑 × π × 1/4，次序可互換）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '請查看外圍大正方形的邊長' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'rect_term', expected: s, label: '正方形邊長', hint: '正方形面積需要邊長乘邊長' },
+                            { type: 'text', value: '－' },
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '1/4 圓的半徑', hint: '請查看白色 1/4 圓的半徑標示' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: r, label: '1/4 圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.25, isFrac: true, label: '扇形比例', hint: '請檢查白色扇形佔整個圓的幾分之幾' }
+                        ],
+                        solutionLines: [
+                            `1. 大正方形面積 ＝ ${s} × ${s} ＝ ${sqArea} (${cp.areaUnit})`,
+                            `2. 白色 1/4 圓面積 ＝ ${r} × ${r} × ${cp.piLabel} × 1/4 ＝ ${Number(qArea.toFixed(2))} (${cp.areaUnit})`,
+                            `3. 著色面積 ＝ ${sqArea} － ${Number(qArea.toFixed(2))} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            },
+
+            // 【題型 6：填補法】長方形減去 1/2 圓
+            {
+                id: 'fill_rect_minus_half',
+                strategy: 'fill',
+                title: '長方形減去半圓',
+                shapes: ['rectangle', 'circle'],
+                fraction: '1/2',
+                generateParams: () => {
+                    const cp = pickCircleParams();
+                    const rectW = cp.d;
+                    const rectH = cp.r + 4;
+                    const rectArea = rectW * rectH;
+                    const halfArea = 0.5 * cp.piVal * cp.r * cp.r;
+                    const ans = Number((rectArea - halfArea).toFixed(2));
+                    return {
+                        ...cp, rectW, rectH, ans,
+                        prompt: '求下圖著色部分的面積。',
+                        relationText: '填補法：著色面積 ＝ 長方形面積 － 1/2 圓面積',
+                        formulaGuide: '長方形面積（長 × 闊） － 1/2 圓面積（半徑 × 半徑 × π × 1/2，次序可互換）',
+                        equationSlots: [
+                            { type: 'input', groupId: 'rect_term', expected: rectW, label: '長方形的長', hint: '請查看外圍長方形的「長」邊標示' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'rect_term', expected: rectH, label: '長方形的闊', hint: '請查看外圍長方形的「闊」邊標示' },
+                            { type: 'text', value: '－' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '半圓的半徑', hint: '白色半圓標示的是「直徑」，請先除以 2 求出半徑' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.r, label: '半圓的半徑', hint: '圓面積公式需要乘兩次「半徑」' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: cp.piVal, isPi: true, label: '圓周率 π', hint: '請留意題目右上角指定的 π 值' },
+                            { type: 'text', value: '×' },
+                            { type: 'input', groupId: 'circle_term', expected: 0.5, isFrac: true, label: '扇形比例', hint: '請檢查白色半圓佔整個圓的幾分之幾' }
+                        ],
+                        solutionLines: [
+                            `1. 大長方形面積 ＝ ${rectW} × ${rectH} ＝ ${rectArea} (${cp.areaUnit})`,
+                            `2. 半圓半徑 ＝ ${cp.d} ÷ 2 ＝ ${cp.r} (${cp.unit})`,
+                            `3. 白色半圓面積 ＝ ${cp.r} × ${cp.r} × ${cp.piLabel} × 1/2 ＝ ${Number(halfArea.toFixed(2))} (${cp.areaUnit})`,
+                            `4. 著色面積 ＝ ${rectArea} － ${Number(halfArea.toFixed(2))} ＝ ${ans} (${cp.areaUnit})`
+                        ]
+                    };
+                }
+            }
+        ];
+
+        // -------------------- 3. 流程控制與出題系統 --------------------
+        function startChallenge() {
+            const classNo = document.getElementById('inputClassNo').value.trim();
+            const name = document.getElementById('inputName').value.trim();
+
+            if (!classNo || !name) {
+                showToast('請先輸入你的班別與學號（如：6A 01）及學生姓名！', 'warn');
+                return;
+            }
+
+            STATE.studentClassNo = classNo;
+            STATE.studentName = name;
+            STATE.questionCount = 0;
+            STATE.cumulativeScore = 0;
+
+            document.getElementById('studentDisplayName').textContent = `${classNo} ${name}`;
+            document.getElementById('cumulativeScoreDisplay').textContent = '0 分';
+            document.getElementById('studentBadge').classList.remove('hidden');
+
+            document.getElementById('welcomeScreen').classList.add('hidden');
+            document.getElementById('workspaceScreen').classList.remove('hidden');
+            document.getElementById('workspaceScreen').classList.add('grid');
+
+            loadNewQuestion();
+        }
+
+        function confirmNewQuestion() {
+            loadNewQuestion();
+            showToast('已為你切換新題目！', 'info');
+        }
+
+        function startNextRandomQuestion() {
+            loadNewQuestion();
+            showToast('新挑戰開始！細心觀察圖形吧！', 'success');
+        }
+
+        function loadNewQuestion() {
+            let candidates = QUESTION_TEMPLATES.filter(t => !STATE.currentQuestion || t.id !== STATE.currentQuestion.id);
+            if (candidates.length === 0) candidates = QUESTION_TEMPLATES;
+
+            const tpl = candidates[Math.floor(Math.random() * candidates.length)];
+            const params = tpl.generateParams();
+
+            STATE.questionCount++;
+            STATE.currentQuestion = {
+                ...tpl,
+                params
+            };
+
+            // 重設單題作答狀態
+            STATE.canvasActionDone = false;
+            STATE.chosenStrategy = null;
+            STATE.selectedShapes = [];
+            STATE.matchedFormulas = {};
+            STATE.selectedFraction = null;
+            STATE.step1Attempts = 0;
+            STATE.step2Attempts = 0;
+            STATE.step3Attempts = 0;
+            STATE.step4Attempts = 0;
+            STATE.showSplitGuideHint = false;
+            STATE.isGraded = false;
+
+            resetCanvasStateOnly();
+
+            // 更新頂部與題目標籤
+            document.getElementById('questionCounterBadge').textContent = `第 ${STATE.questionCount} 題`;
+            document.getElementById('piBadge').textContent = `取 π = ${params.piLabel}`;
+            document.getElementById('step4PiReminder').textContent = `本題取 π = ${params.piLabel}（長度單位：${params.unit}）`;
+            document.getElementById('questionPromptText').textContent = params.prompt;
+            document.getElementById('legendUnitLabel').textContent = `長度單位：${params.unit}`;
+
+            // 隱藏所有按需提示框
+            [1, 2, 3, 4].forEach(num => {
+                const box = document.getElementById(`hintBox-${num}`);
+                if (box) box.classList.add('hidden');
+            });
+
+            // 顯示步驟 1，隱藏其餘步驟
+            document.getElementById('step1Card').classList.remove('hidden');
+            document.getElementById('step2Card').classList.add('hidden');
+            document.getElementById('step3Card').classList.add('hidden');
+            document.getElementById('step4Card').classList.add('hidden');
+            document.getElementById('step5Card').classList.add('hidden');
+
+            // 重設步驟一 UI
+            const banner = document.getElementById('canvasInstructionBanner');
+            const bannerText = document.getElementById('canvasInstructionText');
+            const badge = document.getElementById('canvasStatusBadge');
+            banner.classList.remove('hidden');
+            badge.textContent = '待操作';
+            badge.className = 'bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md text-xs font-black';
+
+            const statusBox = document.getElementById('step1CanvasStatusBox');
+            statusBox.className = 'rounded-2xl p-4 mb-4 border-2 border-blue-200 bg-blue-50/60 transition-all';
+            document.getElementById('step1ActionIcon').textContent = '👆';
+
+            if (tpl.strategy === 'split') {
+                bannerText.textContent = '✂️ 觀察圖形交界，用手指畫一條直線切開圖形';
+                document.getElementById('step1ActionTitle').textContent = '請在左側畫布用手指畫出一條直線分割圖形';
+                document.getElementById('step1ActionDesc').textContent = '找出兩個基本圖形的連接處，畫一條直線切開後再選擇下方策略。';
+            } else {
+                bannerText.textContent = '🧩 按住白色空白圖形並拖曳至右側虛線框內';
+                document.getElementById('step1ActionTitle').textContent = '請在左側畫布按住「白色空白圖形」並拖曳至右側虛線框';
+                document.getElementById('step1ActionDesc').textContent = '將白色空白部分移出後，再選擇下方對應的解題關係。';
+            }
+
+            document.getElementById('btnChooseSplit').className = 'p-4 rounded-2xl border-2 border-slate-200 hover:border-blue-500 bg-slate-50 text-left transition active:scale-[0.98]';
+            document.getElementById('btnChooseFill').className = 'p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 bg-slate-50 text-left transition active:scale-[0.98]';
+            document.getElementById('relationConfirmedBanner').classList.add('hidden');
+
+            const btn1 = document.getElementById('btnConfirmStep1');
+            btn1.disabled = true;
+            btn1.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed';
+            btn1.textContent = '請先完成畫布操作與策略選擇 ➔';
+
+            // 重設步驟二（2A 與 2B）
+            document.getElementById('step2ASection').classList.remove('hidden');
+            document.getElementById('step2BSection').classList.add('hidden');
+            document.getElementById('formulaMatchContainer').innerHTML = '';
+            document.querySelectorAll('.shape-opt-btn').forEach(btn => {
+                btn.classList.remove('border-blue-600', 'bg-blue-50');
+                btn.classList.add('border-slate-200', 'bg-slate-50');
+                btn.querySelector('.opt-check').textContent = '';
+                btn.querySelector('.opt-check').classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            });
+
+            // 重設步驟三選項
+            document.querySelectorAll('.frac-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'bg-indigo-50', 'ring-2', 'ring-indigo-300', 'border-rose-500', 'bg-rose-50');
+                btn.classList.add('border-slate-200', 'bg-slate-50');
+            });
+            document.getElementById('formulaCorrectionBox').classList.add('hidden');
+            const btn3 = document.getElementById('btnConfirmStep3');
+            btn3.disabled = true;
+            btn3.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed';
+
+            // 重設步驟四輸入與重答區
+            const ansInput = document.getElementById('finalAnswerInput');
+            const unitSel = document.getElementById('unitSelect');
+            ansInput.value = '';
+            ansInput.className = 'w-40 sm:w-48 h-12 px-4 text-center text-xl font-black border-2 border-blue-400 rounded-xl bg-white text-blue-900 focus:outline-none focus:ring-4 focus:ring-blue-500/20';
+            unitSel.value = '';
+            unitSel.className = 'h-12 px-4 text-lg font-black border-2 border-blue-400 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-500/20';
+            document.getElementById('step4RetryFeedbackBox').classList.add('hidden');
+            document.getElementById('btnSubmitStep4').innerHTML = '<span>✅ 提交並核對答案</span>';
+            document.getElementById('errorDiagnosticsBox').classList.add('hidden');
+
+            updateProgressIndicator(1);
+            startTimer();
+
+            // 雙層 requestAnimationFrame 確保 iPad Safari 容器尺寸就緒後重繪
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    resizeCanvas();
+                    renderCanvas();
+                });
+            });
+        }
+
+        function updateProgressIndicator(activeStep) {
+            for (let i = 1; i <= 5; i++) {
+                const el = document.getElementById(`prog-${i}`);
+                if (!el) continue;
+                if (i < activeStep) {
+                    el.className = 'py-2 px-1 rounded-xl bg-emerald-500 text-white transition';
+                } else if (i === activeStep) {
+                    el.className = 'py-2 px-1 rounded-xl bg-blue-600 text-white shadow-sm transition';
+                } else {
+                    el.className = 'py-2 px-1 rounded-xl bg-slate-100 text-slate-400 transition';
+                }
+            }
+        }
+
+        // -------------------- 4. 即時作答計時器（秒）與速度獎勵演算法 --------------------
+        function startTimer() {
+            if (STATE.timerInterval) clearInterval(STATE.timerInterval);
+            STATE.startTime = Date.now();
+            STATE.elapsedSeconds = 0;
+            updateTimerText();
+            STATE.timerInterval = setInterval(() => {
+                if (!STATE.isGraded) {
+                    STATE.elapsedSeconds = Math.floor((Date.now() - STATE.startTime) / 1000);
+                    updateTimerText();
+                }
+            }, 1000);
+        }
+
+        function updateTimerText() {
+            document.getElementById('timerDisplay').textContent = `${STATE.elapsedSeconds} 秒`;
+        }
+
+        function formatDuration(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return m > 0 ? `${m}分${s}秒` : `${s}秒`;
+        }
+
+        /**
+         * 速度獎勵分計算（最高 20 分）：
+         * - 60 秒內完成：滿額 20 分
+         * - 60 ~ 360 秒之間：隨時間遞減至 0 分
+         * - 準確度低於 50 分不計速度獎勵，防止亂猜搶快
+         */
+        function calculateSpeedBonus(elapsedSec, accuracyScore) {
+            if (accuracyScore < 50) return 0;
+            let rawTimeBonus = 0;
+            if (elapsedSec <= 60) {
+                rawTimeBonus = 20;
+            } else if (elapsedSec >= 360) {
+                rawTimeBonus = 0;
+            } else {
+                rawTimeBonus = Math.round(20 * (1 - (elapsedSec - 60) / 300));
+            }
+            return Math.round(rawTimeBonus * (accuracyScore / 100));
+        }
+
+        // -------------------- 5. iPad Safari 觸控幾何畫布與精準線段判定引擎 --------------------
+        let canvas = null;
+        let ctx = null;
+
+        function resetCanvasStateOnly() {
+            CANVAS_INTERACTION.isDrawingLine = false;
+            CANVAS_INTERACTION.lineStart = null;
+            CANVAS_INTERACTION.lineEnd = null;
+            CANVAS_INTERACTION.splitProgress = 0;
+            CANVAS_INTERACTION.targetSplitLine = null;
+            CANVAS_INTERACTION.isDraggingCutout = false;
+            CANVAS_INTERACTION.dragStartMouse = null;
+            CANVAS_INTERACTION.cutoutOffset = { x: 0, y: 0 };
+            CANVAS_INTERACTION.cutoutExtracted = false;
+            CANVAS_INTERACTION.cutoutBounds = null;
+            CANVAS_INTERACTION.dropZone = null;
+
+            const resetBtn = document.getElementById('resetCanvasActionBtn');
+            if (resetBtn) resetBtn.classList.add('hidden');
+        }
+
+        function resetCanvasInteraction() {
+            resetCanvasStateOnly();
+            STATE.canvasActionDone = false;
+
+            const badge = document.getElementById('canvasStatusBadge');
+            badge.textContent = '待操作';
+            badge.className = 'bg-amber-400 text-slate-900 px-2 py-0.5 rounded-md text-xs font-black';
+
+            const statusBox = document.getElementById('step1CanvasStatusBox');
+            statusBox.className = 'rounded-2xl p-4 mb-4 border-2 border-blue-200 bg-blue-50/60 transition-all';
+            document.getElementById('step1ActionIcon').textContent = '👆';
+            document.getElementById('step1ActionTitle').textContent = '已重設畫布，請重新完成圖形操作';
+
+            refreshStep1ConfirmState();
+            renderCanvas();
+        }
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const wrapper = document.getElementById('canvasWrapper') || canvas.parentElement;
+            const rect = wrapper.getBoundingClientRect();
+            const logicalW = Math.max(320, Math.floor(rect.width || wrapper.clientWidth || 680));
+            const logicalH = Math.max(360, Math.floor(rect.height || wrapper.clientHeight || 400));
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            canvas.width = logicalW * dpr;
+            canvas.height = logicalH * dpr;
+            canvas._logicalW = logicalW;
+            canvas._logicalH = logicalH;
+
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.scale(dpr, dpr);
+            renderCanvas();
+        }
+
+        // 標準 2D 圓角矩形路徑（相容各代 iPad Safari）
+        function traceRoundedRectPath(context, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + w - radius, y);
+            context.quadraticCurveTo(x + w, y, x + w, y + radius);
+            context.lineTo(x + w, y + h - radius);
+            context.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            context.lineTo(x + radius, y + h);
+            context.quadraticCurveTo(x, y + h, x, y + h - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else if (e.changedTouches && e.changedTouches.length > 0) {
+                clientX = e.changedTouches[0].clientX;
+                clientY = e.changedTouches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        // 分割法幾何線段精準判定演算法（距離、夾角、覆蓋比例）
+        function checkSplitLineAccuracy(userStart, userEnd, target) {
+            if (!userStart || !userEnd || !target) return { valid: false, reason: 'short' };
+
+            const ux = userEnd.x - userStart.x;
+            const uy = userEnd.y - userStart.y;
+            const userLen = Math.hypot(ux, uy);
+            if (userLen < 35) return { valid: false, reason: 'short' };
+
+            const tx = target.x2 - target.x1;
+            const ty = target.y2 - target.y1;
+            const targetLen = Math.hypot(tx, ty);
+            if (targetLen < 1) return { valid: true };
+
+            const dx = tx / targetLen;
+            const dy = ty / targetLen;
+            const nx = -dy;
+            const ny = dx;
+
+            const distStart = Math.abs((userStart.x - target.x1) * nx + (userStart.y - target.y1) * ny);
+            const distEnd = Math.abs((userEnd.x - target.x1) * nx + (userEnd.y - target.y1) * ny);
+            const cosTheta = Math.abs((ux * tx + uy * ty) / (userLen * targetLen));
+
+            const projStart = (userStart.x - target.x1) * dx + (userStart.y - target.y1) * dy;
+            const projEnd = (userEnd.x - target.x1) * dx + (userEnd.y - target.y1) * dy;
+            const minProj = Math.min(projStart, projEnd);
+            const maxProj = Math.max(projStart, projEnd);
+
+            const overlapStart = Math.max(0, minProj);
+            const overlapEnd = Math.min(targetLen, maxProj);
+            const overlapLen = Math.max(0, overlapEnd - overlapStart);
+            const coverageRatio = overlapLen / targetLen;
+
+            const maxPerpTolerance = 26;
+            if (distStart > maxPerpTolerance || distEnd > maxPerpTolerance) {
+                return { valid: false, reason: 'offset' };
+            }
+            if (cosTheta < 0.93) {
+                return { valid: false, reason: 'angle' };
+            }
+            if (coverageRatio < 0.65) {
+                return { valid: false, reason: 'coverage' };
+            }
+
+            return { valid: true };
+        }
+
+        function handlePointerDown(e) {
+            if (!STATE.currentQuestion || STATE.canvasActionDone) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getCanvasCoords(e);
+            const q = STATE.currentQuestion;
+
+            if (q.strategy === 'split') {
+                CANVAS_INTERACTION.isDrawingLine = true;
+                CANVAS_INTERACTION.lineStart = pos;
+                CANVAS_INTERACTION.lineEnd = pos;
+                renderCanvas();
+            } else if (q.strategy === 'fill') {
+                const b = CANVAS_INTERACTION.cutoutBounds;
+                if (b && pos.x >= b.x - 24 && pos.x <= b.x + b.w + 24 && pos.y >= b.y - 24 && pos.y <= b.y + b.h + 24) {
+                    CANVAS_INTERACTION.isDraggingCutout = true;
+                    CANVAS_INTERACTION.dragStartMouse = pos;
+                } else {
+                    showToast('請用手指按住「白色空白部分」並拖曳至右側虛線框內！', 'info');
+                }
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (!CANVAS_INTERACTION.isDrawingLine && !CANVAS_INTERACTION.isDraggingCutout) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getCanvasCoords(e);
+
+            if (CANVAS_INTERACTION.isDrawingLine) {
+                CANVAS_INTERACTION.lineEnd = pos;
+                renderCanvas();
+            } else if (CANVAS_INTERACTION.isDraggingCutout) {
+                CANVAS_INTERACTION.cutoutOffset = {
+                    x: pos.x - CANVAS_INTERACTION.dragStartMouse.x,
+                    y: pos.y - CANVAS_INTERACTION.dragStartMouse.y
+                };
+                renderCanvas();
+            }
+        }
+
+        function handlePointerUp(e) {
+            if (CANVAS_INTERACTION.isDrawingLine) {
+                CANVAS_INTERACTION.isDrawingLine = false;
+                const result = checkSplitLineAccuracy(
+                    CANVAS_INTERACTION.lineStart,
+                    CANVAS_INTERACTION.lineEnd,
+                    CANVAS_INTERACTION.targetSplitLine
+                );
+
+                if (result.valid) {
+                    const t = CANVAS_INTERACTION.targetSplitLine;
+                    if (t) {
+                        CANVAS_INTERACTION.lineStart = { x: t.x1, y: t.y1 };
+                        CANVAS_INTERACTION.lineEnd = { x: t.x2, y: t.y2 };
+                    }
+                    completeCanvasAction();
+                    animateSplitSeparation();
+                } else {
+                    CANVAS_INTERACTION.lineStart = null;
+                    CANVAS_INTERACTION.lineEnd = null;
+                    if (result.reason === 'short' || result.reason === 'coverage') {
+                        showToast('線段長度不足，請從圖形的一邊完整畫到另一邊的交界處！', 'warn');
+                    } else if (result.reason === 'angle') {
+                        showToast('線段畫斜了喔，試著觀察轉角連接處畫一條直線！', 'warn');
+                    } else {
+                        showToast('這條線還沒有經過兩個基本圖形的連接處喔，再觀察轉角位置試試看！', 'warn');
+                    }
+                    renderCanvas();
+                }
+            } else if (CANVAS_INTERACTION.isDraggingCutout) {
+                CANVAS_INTERACTION.isDraggingCutout = false;
+                const moveDist = Math.hypot(CANVAS_INTERACTION.cutoutOffset.x, CANVAS_INTERACTION.cutoutOffset.y);
+                const b = CANVAS_INTERACTION.cutoutBounds;
+                const dz = CANVAS_INTERACTION.dropZone;
+                let droppedInZone = false;
+                if (b && dz) {
+                    const cx = b.x + b.w / 2 + CANVAS_INTERACTION.cutoutOffset.x;
+                    const cy = b.y + b.h / 2 + CANVAS_INTERACTION.cutoutOffset.y;
+                    droppedInZone = (cx >= dz.x - 24 && cx <= dz.x + dz.w + 24 && cy >= dz.y - 24 && cy <= dz.y + dz.h + 24);
+                }
+
+                if (droppedInZone || moveDist >= 75) {
+                    CANVAS_INTERACTION.cutoutExtracted = true;
+                    if (b && dz) {
+                        CANVAS_INTERACTION.cutoutOffset = {
+                            x: (dz.x + dz.w / 2) - (b.x + b.w / 2),
+                            y: (dz.y + dz.h / 2) - (b.y + b.h / 2)
+                        };
+                    } else {
+                        CANVAS_INTERACTION.cutoutOffset = { x: 180, y: 0 };
+                    }
+                    completeCanvasAction();
+                    renderCanvas();
+                } else {
+                    CANVAS_INTERACTION.cutoutOffset = { x: 0, y: 0 };
+                    showToast('請把白色空白部分拖拉到右側的「虛線拖放區」內！', 'info');
+                    renderCanvas();
+                }
+            }
+        }
+
+        function animateSplitSeparation() {
+            const start = performance.now();
+            const duration = 420;
+            function step(now) {
+                const t = Math.min(1, (now - start) / duration);
+                CANVAS_INTERACTION.splitProgress = 1 - Math.pow(1 - t, 3);
+                renderCanvas();
+                if (t < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function completeCanvasAction() {
+            STATE.canvasActionDone = true;
+
+            const badge = document.getElementById('canvasStatusBadge');
+            badge.textContent = '✓ 已完成';
+            badge.className = 'bg-emerald-400 text-slate-900 px-2 py-0.5 rounded-md text-xs font-black';
+
+            const statusBox = document.getElementById('step1CanvasStatusBox');
+            statusBox.className = 'rounded-2xl p-4 mb-4 border-2 border-emerald-300 bg-emerald-50/80 transition-all';
+            document.getElementById('step1ActionIcon').textContent = '✅';
+            document.getElementById('step1ActionTitle').textContent = '太棒了！畫布操作已完成';
+            document.getElementById('step1ActionDesc').textContent = '請在下方點選「分割法」或「填補法」，然後點擊確認按鈕進入下一步。';
+
+            const resetBtn = document.getElementById('resetCanvasActionBtn');
+            if (resetBtn) resetBtn.classList.remove('hidden');
+
+            refreshStep1ConfirmState();
+            showToast('圖形操作完成！請繼續選擇解題策略。', 'success');
+        }
+
+        // -------------------- 畫布主渲染器（零重疊、無角度、無立方單位、高對比） --------------------
+        function renderCanvas() {
+            if (!canvas || !ctx || !STATE.currentQuestion) return;
+            const W = canvas._logicalW || canvas.clientWidth || 680;
+            const H = canvas._logicalH || canvas.clientHeight || 400;
+            if (W <= 0 || H <= 0) return;
+
+            ctx.clearRect(0, 0, W, H);
+
+            // 背景微細格線
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < W; x += 24) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+            }
+            for (let y = 0; y < H; y += 24) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+            }
+
+            const q = STATE.currentQuestion;
+            const p = q.params;
+            const sep = CANVAS_INTERACTION.splitProgress * 26;
+
+            // 填補法：右側獨立虛線拖放區
+            if (q.strategy === 'fill') {
+                const dzW = W * 0.37;
+                const dzH = H * 0.58;
+                const dzX = W * 0.59;
+                const dzY = (H - dzH) / 2 + 12;
+                CANVAS_INTERACTION.dropZone = { x: dzX, y: dzY, w: dzW, h: dzH };
+
+                ctx.save();
+                ctx.fillStyle = CANVAS_INTERACTION.cutoutExtracted ? 'rgba(220, 252, 231, 0.7)' : 'rgba(241, 245, 249, 0.9)';
+                ctx.strokeStyle = CANVAS_INTERACTION.cutoutExtracted ? '#16a34a' : '#64748b';
+                ctx.lineWidth = 2.2;
+                ctx.setLineDash([7, 5]);
+                traceRoundedRectPath(ctx, dzX, dzY, dzW, dzH, 14);
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = CANVAS_INTERACTION.cutoutExtracted ? '#15803d' : '#475569';
+                ctx.font = '700 13px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(
+                    CANVAS_INTERACTION.cutoutExtracted ? '✓ 空白圖形已移至此處' : '拖放區：將空白圖形拖至此處',
+                    dzX + dzW / 2,
+                    dzY + dzH - 14
+                );
+                ctx.restore();
+            } else {
+                CANVAS_INTERACTION.dropZone = null;
+            }
+
+            ctx.save();
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            if (q.id === 'split_square_quarter') {
+                // 正方形在左，1/4 圓在右（沿正方形右側垂直邊無縫相接，零重疊）
+                const sqSize = Math.min(W * 0.28, H * 0.48);
+                const rPx = sqSize;
+                const startX = W * 0.22;
+                const startY = (H - sqSize) / 2 + 12;
+
+                CANVAS_INTERACTION.targetSplitLine = {
+                    x1: startX + sqSize,
+                    y1: startY,
+                    x2: startX + sqSize,
+                    y2: startY + sqSize
+                };
+
+                if (!STATE.canvasActionDone) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(startX + sqSize, startY);
+                    ctx.arc(startX + sqSize, startY + sqSize, rPx, -Math.PI / 2, 0);
+                    ctx.lineTo(startX, startY + sqSize);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    drawRightAngle(startX, startY, 12, 'br');
+                    drawRightAngle(startX, startY + sqSize - 12, 12, 'tr');
+                    drawDimText(`${p.s} ${p.unit}`, startX + sqSize / 2, startY + sqSize + 18);
+                    drawDimText(`${p.s} ${p.unit}`, startX - 32, startY + sqSize / 2);
+
+                    if (STATE.showSplitGuideHint) {
+                        drawDashedLine(startX + sqSize, startY - 10, startX + sqSize, startY + sqSize + 10);
+                    }
+                } else {
+                    ctx.save();
+                    ctx.translate(-sep * 0.65, 0);
+                    drawShadedRect(startX, startY, sqSize, sqSize);
+                    drawDimText(`${p.s} ${p.unit}`, startX + sqSize / 2, startY + sqSize + 18);
+                    drawDimText(`${p.s} ${p.unit}`, startX - 32, startY + sqSize / 2);
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(sep * 0.65, 0);
+                    const cx = startX + sqSize;
+                    const cy = startY + sqSize;
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx, cy - rPx);
+                    ctx.arc(cx, cy, rPx, -Math.PI / 2, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    drawRightAngle(cx, cy - 12, 12, 'tr');
+                    drawDimText(`半徑 ${p.r} ${p.unit}`, cx + rPx / 2, cy + 18);
+                    ctx.restore();
+
+                    drawPlusBadge(startX + sqSize, startY + sqSize / 2);
+                }
+            }
+            else if (q.id === 'split_rect_half') {
+                // 長方形在左，1/2 圓在右（沿長方形右側垂直邊無縫相接，零重疊）
+                const rectH = Math.min(W * 0.32, H * 0.52);
+                const rPx = rectH / 2;
+                const rectW = rectH * 1.15;
+                const startX = W * 0.21;
+                const startY = (H - rectH) / 2 + 10;
+
+                CANVAS_INTERACTION.targetSplitLine = {
+                    x1: startX + rectW,
+                    y1: startY,
+                    x2: startX + rectW,
+                    y2: startY + rectH
+                };
+
+                if (!STATE.canvasActionDone) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(startX + rectW, startY);
+                    ctx.arc(startX + rectW, startY + rPx, rPx, -Math.PI / 2, Math.PI / 2);
+                    ctx.lineTo(startX, startY + rectH);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    drawRightAngle(startX, startY, 12, 'br');
+                    drawRightAngle(startX, startY + rectH - 12, 12, 'tr');
+                    drawDimText(`長 ${p.rectW} ${p.unit}`, startX + rectW / 2, startY + rectH + 18);
+                    drawDimText(`闊 ${p.rectH} ${p.unit}`, startX - 36, startY + rectH / 2);
+
+                    if (STATE.showSplitGuideHint) {
+                        drawDashedLine(startX + rectW, startY - 10, startX + rectW, startY + rectH + 10);
+                    }
+                } else {
+                    ctx.save();
+                    ctx.translate(-sep * 0.65, 0);
+                    drawShadedRect(startX, startY, rectW, rectH);
+                    drawDimText(`長 ${p.rectW} ${p.unit}`, startX + rectW / 2, startY + rectH + 18);
+                    drawDimText(`闊 ${p.rectH} ${p.unit}`, startX - 36, startY + rectH / 2);
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(sep * 0.65, 0);
+                    const cx = startX + rectW;
+                    const cy = startY + rPx;
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, rPx, -Math.PI / 2, Math.PI / 2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    drawDimText(`直徑 ${p.d} ${p.unit}`, cx + rPx + 42, cy);
+                    ctx.restore();
+
+                    drawPlusBadge(startX + rectW, startY + rPx);
+                }
+            }
+            else if (q.id === 'split_three_quarter_square') {
+                // 3/4 圓佔第一、二、三象限（角度從 π/2 順時針至 2π），正方形佔第四象限（[cx, cx+r] × [cy, cy+r]），零重疊！
+                const rPx = Math.min(W * 0.21, H * 0.33);
+                const cx = W * 0.46;
+                const cy = H * 0.52;
+
+                // 分割線設在正方形左邊垂直半徑（(cx, cy) 到 (cx, cy + rPx)）或上邊水平半徑（(cx, cy) 到 (cx + rPx, cy)）
+                CANVAS_INTERACTION.targetSplitLine = {
+                    x1: cx,
+                    y1: cy,
+                    x2: cx,
+                    y2: cy + rPx
+                };
+
+                if (!STATE.canvasActionDone) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    // 從 (cx, cy + rPx) 順時針畫 3/4 圓弧（經過左方 π、上方 3π/2 到右方 2π）
+                    ctx.moveTo(cx, cy + rPx);
+                    ctx.arc(cx, cy, rPx, Math.PI / 2, Math.PI * 2, false);
+                    // 接著沿正方形外框畫到右下角再回到 (cx, cy + rPx)，完全不重疊
+                    ctx.lineTo(cx + rPx, cy + rPx);
+                    ctx.lineTo(cx, cy + rPx);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    drawRightAngle(cx + rPx - 12, cy + rPx - 12, 12, 'br');
+                    drawDimText(`半徑 ${p.r} ${p.unit}`, cx - rPx - 38, cy);
+                    drawDimText(`${p.s} ${p.unit}`, cx + rPx / 2, cy + rPx + 18);
+                    drawDimText(`${p.s} ${p.unit}`, cx + rPx + 32, cy + rPx / 2);
+
+                    if (STATE.showSplitGuideHint) {
+                        drawDashedLine(cx, cy - 4, cx, cy + rPx + 10);
+                        drawDashedLine(cx - 4, cy, cx + rPx + 10, cy);
+                    }
+                } else {
+                    // 3/4 圓向左上分離
+                    ctx.save();
+                    ctx.translate(-sep * 0.5, -sep * 0.45);
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx, cy + rPx);
+                    ctx.arc(cx, cy, rPx, Math.PI / 2, Math.PI * 2, false);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    drawDimText(`半徑 ${p.r} ${p.unit}`, cx - rPx - 38, cy);
+                    ctx.restore();
+
+                    // 正方形向右下分離
+                    ctx.save();
+                    ctx.translate(sep * 0.55, sep * 0.5);
+                    drawShadedRect(cx, cy, rPx, rPx);
+                    drawRightAngle(cx, cy, 12, 'br');
+                    drawDimText(`${p.s} ${p.unit}`, cx + rPx / 2, cy + rPx + 18);
+                    drawDimText(`${p.s} ${p.unit}`, cx + rPx + 32, cy + rPx / 2);
+                    ctx.restore();
+
+                    drawPlusBadge(cx + rPx * 0.25, cy + rPx * 0.25);
+                }
+            }
+            else if (q.id === 'split_triangle_half') {
+                // 直角三角形在左，1/2 圓在右（沿垂直底邊無縫相接，零重疊）
+                const basePx = Math.min(W * 0.30, H * 0.50);
+                const rPx = basePx / 2;
+                const triW = basePx * 1.15;
+                const joinX = W * 0.48;
+                const topY = (H - basePx) / 2 + 10;
+                const botY = topY + basePx;
+
+                CANVAS_INTERACTION.targetSplitLine = {
+                    x1: joinX,
+                    y1: topY,
+                    x2: joinX,
+                    y2: botY
+                };
+
+                if (!STATE.canvasActionDone) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(joinX - triW, botY);
+                    ctx.lineTo(joinX, topY);
+                    ctx.arc(joinX, topY + rPx, rPx, -Math.PI / 2, Math.PI / 2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    drawDimText(`高 ${p.height} ${p.unit}`, joinX - triW / 2, botY + 18);
+                    drawDimText(`直徑 ${p.base} ${p.unit}`, joinX + rPx + 42, topY + rPx);
+
+                    if (STATE.showSplitGuideHint) {
+                        drawDashedLine(joinX, topY - 10, joinX, botY + 10);
+                    }
+                } else {
+                    ctx.save();
+                    ctx.translate(-sep * 0.65, 0);
+                    ctx.fillStyle = 'rgba(14, 165, 233, 0.48)';
+                    ctx.strokeStyle = '#0369a1';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(joinX - triW, botY);
+                    ctx.lineTo(joinX, topY);
+                    ctx.lineTo(joinX, botY);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    drawRightAngle(joinX - 12, botY - 12, 12, 'tr');
+                    drawDimText(`高 ${p.height} ${p.unit}`, joinX - triW / 2, botY + 18);
+                    drawDimText(`底 ${p.base} ${p.unit}`, joinX - 36, topY + rPx);
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(sep * 0.65, 0);
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(joinX, topY + rPx, rPx, -Math.PI / 2, Math.PI / 2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    drawDimText(`直徑 ${p.base} ${p.unit}`, joinX + rPx + 42, topY + rPx);
+                    ctx.restore();
+
+                    drawPlusBadge(joinX, topY + rPx);
+                }
+            }
+            else if (q.id === 'fill_square_minus_quarter') {
+                const sqSize = Math.min(W * 0.34, H * 0.56);
+                const rPx = sqSize * 0.65;
+                const x0 = W * 0.14;
+                const y0 = (H - sqSize) / 2 + 12;
+
+                drawShadedRect(x0, y0, sqSize, sqSize);
+                drawRightAngle(x0, y0, 12, 'br');
+                drawDimText(`${p.s} ${p.unit}`, x0 + sqSize / 2, y0 + sqSize + 18);
+                drawDimText(`${p.s} ${p.unit}`, x0 - 32, y0 + sqSize / 2);
+
+                const off = CANVAS_INTERACTION.cutoutOffset;
+                CANVAS_INTERACTION.cutoutBounds = {
+                    x: x0 + sqSize - rPx,
+                    y: y0,
+                    w: rPx,
+                    h: rPx
+                };
+
+                ctx.save();
+                ctx.translate(off.x, off.y);
+                const cx = x0 + sqSize;
+                const cy = y0;
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#f97316';
+                ctx.lineWidth = 2.6;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx - rPx, cy);
+                ctx.arc(cx, cy, rPx, Math.PI, Math.PI * 0.5, true);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+                drawRightAngle(cx - 12, cy, 12, 'br');
+                drawDimText(`半徑 ${p.r} ${p.unit}`, cx - rPx * 0.52, cy + rPx * 0.36);
+                ctx.restore();
+            }
+            else if (q.id === 'fill_rect_minus_half') {
+                const rectW = Math.min(W * 0.38, H * 0.62);
+                const rectH = rectW * 0.66;
+                const rPx = rectW * 0.42;
+                const x0 = W * 0.13;
+                const y0 = (H - rectH) / 2 + 12;
+
+                drawShadedRect(x0, y0, rectW, rectH);
+                drawRightAngle(x0, y0 + rectH - 12, 12, 'tr');
+                drawDimText(`長 ${p.rectW} ${p.unit}`, x0 + rectW / 2, y0 + rectH + 18);
+                drawDimText(`闊 ${p.rectH} ${p.unit}`, x0 - 32, y0 + rectH / 2);
+
+                const off = CANVAS_INTERACTION.cutoutOffset;
+                const cx = x0 + rectW / 2;
+                const cy = y0;
+                CANVAS_INTERACTION.cutoutBounds = {
+                    x: cx - rPx,
+                    y: cy,
+                    w: rPx * 2,
+                    h: rPx
+                };
+
+                ctx.save();
+                ctx.translate(off.x, off.y);
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#f97316';
+                ctx.lineWidth = 2.6;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, rPx, 0, Math.PI);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+                drawDimText(`直徑 ${p.d} ${p.unit}`, cx, cy + rPx * 0.42);
+                ctx.restore();
+            }
+            else if (q.id === 'fill_rect_minus_half') {
+                const rectW = Math.min(W * 0.38, H * 0.62);
+                const rectH = rectW * 0.66;
+                const rPx = rectW * 0.42;
+                const x0 = W * 0.13;
+                const y0 = (H - rectH) / 2 + 12;
+
+                drawShadedRect(x0, y0, rectW, rectH);
+                drawRightAngle(x0, y0 + rectH - 12, 12, 'tr');
+                drawDimText(`長 ${p.rectW} cm`, x0 + rectW / 2, y0 + rectH + 18);
+                drawDimText(`闊 ${p.rectH} cm`, x0 - 32, y0 + rectH / 2);
+
+                const off = CANVAS_INTERACTION.cutoutOffset;
+                const cx = x0 + rectW / 2;
+                const cy = y0;
+                CANVAS_INTERACTION.cutoutBounds = {
+                    x: cx - rPx,
+                    y: cy,
+                    w: rPx * 2,
+                    h: rPx
+                };
+
+                ctx.save();
+                ctx.translate(off.x, off.y);
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#f97316';
+                ctx.lineWidth = 2.6;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, rPx, 0, Math.PI);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+                drawDimText(`直徑 ${p.d} cm`, cx, cy + rPx * 0.42);
+                ctx.restore();
+            }
+
+            // 繪製正在拖曳或已完成的分割線
+            if (CANVAS_INTERACTION.lineStart && CANVAS_INTERACTION.lineEnd) {
+                ctx.save();
+                ctx.strokeStyle = STATE.canvasActionDone ? '#16a34a' : '#2563eb';
+                ctx.lineWidth = 4;
+                ctx.setLineDash(STATE.canvasActionDone ? [] : [8, 6]);
+                ctx.beginPath();
+                ctx.moveTo(CANVAS_INTERACTION.lineStart.x, CANVAS_INTERACTION.lineStart.y);
+                ctx.lineTo(CANVAS_INTERACTION.lineEnd.x, CANVAS_INTERACTION.lineEnd.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function drawShadedRect(x, y, w, h) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function drawDashedLine(x1, y1, x2, y2) {
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawPlusBadge(cx, cy) {
+            ctx.save();
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+', cx, cy + 1);
+            ctx.restore();
+        }
+
+        function drawRightAngle(x, y, size, dir) {
+            ctx.save();
+            ctx.strokeStyle = '#1e40af';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            if (dir === 'tr') {
+                ctx.moveTo(x, y - size);
+                ctx.lineTo(x + size, y - size);
+                ctx.lineTo(x + size, y);
+            } else if (dir === 'br') {
+                ctx.moveTo(x + size, y);
+                ctx.lineTo(x + size, y + size);
+                ctx.lineTo(x, y + size);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawDimText(text, x, y) {
+            ctx.save();
+            ctx.font = '700 13px "Noto Sans TC", sans-serif';
+            const metrics = ctx.measureText(text);
+            const padX = 7;
+            const boxW = metrics.width + padX * 2;
+            const boxH = 22;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            traceRoundedRectPath(ctx, x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y);
+            ctx.restore();
+        }
+
+        // -------------------- 6. 純啟發式按需提示系統（絕不透露答案或題目數字） --------------------
+        function requestHint(stepNum) {
+            const q = STATE.currentQuestion;
+            if (!q) return;
+            const p = q.params;
+
+            const encEl = document.getElementById(`hintEncourage-${stepNum}`);
+            const contentEl = document.getElementById(`hintContent-${stepNum}`);
+            const boxEl = document.getElementById(`hintBox-${stepNum}`);
+            if (!encEl || !contentEl || !boxEl) return;
+
+            const randomEnc = ENCOURAGEMENTS[Math.floor(Math.random() * ENCOURAGEMENTS.length)];
+            encEl.textContent = randomEnc;
+
+            if (stepNum === 1) {
+                if (q.strategy === 'split') {
+                    STATE.showSplitGuideHint = true;
+                    renderCanvas();
+                    contentEl.textContent = '仔細觀察圖形的邊界與轉角連接處，試著沿著紅色輔助虛線畫一條直線把圖形切開，看看分成哪兩個基本圖形，再決定是用加法還是減法！';
+                } else {
+                    contentEl.textContent = '仔細觀察圖形內部的白色區域，試著按住白色部分並拖曳到右側虛線框內，看看大圖形與空白部分的關係！';
+                }
+            } else if (stepNum === 2) {
+                contentEl.textContent = '觀察剛才切開或移出的兩個基本圖形：有圓弧的是哪一種圖形？另一個直邊圖形的邊長是否全部相等？選擇公式時，注意「面積」是兩個長度相乘，不要誤選成「周界」喔！';
+            } else if (stepNum === 3) {
+                contentEl.textContent = '把一個完整的圓形十字平分成 4 等份：觀察圖中圓心處是直角（佔 1 份）、一條直線（佔 2 份），還是缺了一角的圓（佔 3 份）？';
+            } else if (stepNum === 4) {
+                document.getElementById('fullFormulaGuideText').textContent = `算式結構：${p.formulaGuide}`;
+                contentEl.textContent = '檢查三個重點：1. 圖中標示的是圓的「半徑」還是「直徑」？（圓面積公式必須使用半徑）；2. 扇形比例與 π 值是否已代入；3. 計算面積時應選用「平方單位」。';
+            }
+
+            boxEl.classList.remove('hidden');
+        }
+
+        // -------------------- 7. 步驟一：選擇策略與關係 --------------------
+        function selectStrategyRelation(strategy) {
+            const q = STATE.currentQuestion;
+            if (!q) return;
+
+            if (strategy !== q.strategy) {
+                STATE.step1Attempts++;
+                requestHint(1);
+                if (q.strategy === 'fill') {
+                    showToast('再觀察一下圖形喔！大圖形裡面有白色空白部分，想想看應該用哪種方法？', 'warn');
+                } else {
+                    showToast('再觀察一下圖形喔！這個圖形是由兩塊拼在一起的，想想看應該用哪種方法？', 'warn');
+                }
+                return;
+            }
+
+            STATE.chosenStrategy = strategy;
+            const btnSplit = document.getElementById('btnChooseSplit');
+            const btnFill = document.getElementById('btnChooseFill');
+
+            if (strategy === 'split') {
+                btnSplit.className = 'p-4 rounded-2xl border-2 border-blue-600 bg-blue-50 text-left transition shadow-sm';
+                btnFill.className = 'p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 opacity-55 text-left transition';
+            } else {
+                btnFill.className = 'p-4 rounded-2xl border-2 border-amber-500 bg-amber-50 text-left transition shadow-sm';
+                btnSplit.className = 'p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 opacity-55 text-left transition';
+            }
+
+            const relBanner = document.getElementById('relationConfirmedBanner');
+            relBanner.textContent = `✓ 已選擇：${q.params.relationText}`;
+            relBanner.classList.remove('hidden');
+
+            refreshStep1ConfirmState();
+        }
+
+        function refreshStep1ConfirmState() {
+            const btn1 = document.getElementById('btnConfirmStep1');
+            if (STATE.canvasActionDone && STATE.chosenStrategy) {
+                btn1.disabled = false;
+                btn1.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow cursor-pointer';
+                btn1.textContent = '確定策略與操作，進入下一步 ➔';
+            } else if (!STATE.canvasActionDone && STATE.chosenStrategy) {
+                btn1.disabled = true;
+                btn1.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-500 cursor-not-allowed';
+                btn1.textContent = '請先完成左側畫布操作 ➔';
+            } else if (STATE.canvasActionDone && !STATE.chosenStrategy) {
+                btn1.disabled = true;
+                btn1.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-500 cursor-not-allowed';
+                btn1.textContent = '請點選上方的「分割法」或「填補法」 ➔';
+            } else {
+                btn1.disabled = true;
+                btn1.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed';
+                btn1.textContent = '請先完成畫布操作與策略選擇 ➔';
+            }
+        }
+
+        function confirmStep1() {
+            if (!STATE.canvasActionDone || !STATE.chosenStrategy) {
+                showToast('請先完成畫布操作並選擇解題策略！', 'warn');
+                return;
+            }
+            document.getElementById('step1DoneSummary').textContent = `✓ ${STATE.currentQuestion.params.relationText}`;
+            document.getElementById('step1Card').classList.add('hidden');
+            document.getElementById('step2Card').classList.remove('hidden');
+            updateProgressIndicator(2);
+        }
+
+        // -------------------- 8. 步驟二：兩階段（2A 辨認基本圖形 ➔ 2B 配對計算公式） --------------------
+        function toggleShapeOption(shape) {
+            if (!document.getElementById('step2BSection').classList.contains('hidden')) {
+                document.getElementById('step2BSection').classList.add('hidden');
+                STATE.matchedFormulas = {};
+            }
+
+            const idx = STATE.selectedShapes.indexOf(shape);
+            const btn = document.querySelector(`.shape-opt-btn[data-shape="${shape}"]`);
+            const check = btn.querySelector('.opt-check');
+
+            if (idx > -1) {
+                STATE.selectedShapes.splice(idx, 1);
+                btn.classList.remove('border-blue-600', 'bg-blue-50');
+                btn.classList.add('border-slate-200', 'bg-slate-50');
+                check.textContent = '';
+                check.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+            } else {
+                if (STATE.selectedShapes.length >= 2) {
+                    showToast('最多只能勾選 2 種基本圖形喔！請先取消其中一個。', 'info');
+                    return;
+                }
+                STATE.selectedShapes.push(shape);
+                btn.classList.remove('border-slate-200', 'bg-slate-50');
+                btn.classList.add('border-blue-600', 'bg-blue-50');
+                check.textContent = '✓';
+                check.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+            }
+        }
+
+        function confirmShapeSelection() {
+            if (STATE.selectedShapes.length !== 2) {
+                showToast('請先勾選 2 種構成複合圖形的基本圖形！', 'warn');
+                return;
+            }
+
+            const required = STATE.currentQuestion.shapes;
+            const isMatch = required.every(s => STATE.selectedShapes.includes(s));
+
+            if (!isMatch) {
+                STATE.step2Attempts++;
+                requestHint(2);
+                showToast('勾選的基本圖形還不完全正確喔，請查看下方提示再調整！', 'warn');
+                return;
+            }
+
+            renderFormulaMatchingUI();
+            document.getElementById('step2BSection').classList.remove('hidden');
+            showToast('圖形辨認正確！請為這兩個圖形配對正確的面積公式。', 'success');
+        }
+
+        function renderFormulaMatchingUI() {
+            STATE.matchedFormulas = {};
+            const container = document.getElementById('formulaMatchContainer');
+            container.innerHTML = '';
+
+            STATE.selectedShapes.forEach(shapeKey => {
+                const info = SHAPE_FORMULA_CATALOG[shapeKey];
+                const shuffledOptions = [...info.options].sort(() => Math.random() - 0.5);
+
+                const card = document.createElement('div');
+                card.className = 'bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 transition';
+                card.id = `formula-card-${shapeKey}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="font-black text-base text-slate-800">${info.name} 的面積公式是：</span>
+                        <span id="formula-status-${shapeKey}" class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">待選擇</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        ${shuffledOptions.map(opt => `
+                            <button type="button" data-shape="${shapeKey}" data-formula="${opt}"
+                                onclick="selectMatchedFormula('${shapeKey}', '${opt}', this)"
+                                class="match-formula-btn-${shapeKey} p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-indigo-400 font-bold text-sm sm:text-base text-slate-800 text-center transition active:scale-95">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function selectMatchedFormula(shapeKey, formulaStr, btnEl) {
+            STATE.matchedFormulas[shapeKey] = formulaStr;
+
+            document.querySelectorAll(`.match-formula-btn-${shapeKey}`).forEach(b => {
+                b.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-900', 'border-rose-500', 'bg-rose-50');
+                b.classList.add('border-slate-200', 'bg-white', 'text-slate-800');
+            });
+
+            btnEl.classList.remove('border-slate-200', 'bg-white', 'text-slate-800');
+            btnEl.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-900');
+
+            const badge = document.getElementById(`formula-status-${shapeKey}`);
+            if (badge) {
+                badge.textContent = '已選擇';
+                badge.className = 'text-xs font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full';
+            }
+        }
+
+        function confirmFormulaMatching() {
+            const unselected = STATE.selectedShapes.filter(s => !STATE.matchedFormulas[s]);
+            if (unselected.length > 0) {
+                showToast('請為兩個基本圖形都選出對應的面積公式！', 'warn');
+                return;
+            }
+
+            let allCorrect = true;
+            STATE.selectedShapes.forEach(shapeKey => {
+                const expectedFormula = SHAPE_FORMULA_CATALOG[shapeKey].correctFormula;
+                const chosenFormula = STATE.matchedFormulas[shapeKey];
+                const badge = document.getElementById(`formula-status-${shapeKey}`);
+
+                if (chosenFormula === expectedFormula) {
+                    if (badge) {
+                        badge.textContent = '✓ 正確';
+                        badge.className = 'text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full';
+                    }
+                } else {
+                    allCorrect = false;
+                    if (badge) {
+                        badge.textContent = '✗ 請重選';
+                        badge.className = 'text-xs font-bold bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full';
+                    }
+                    document.querySelectorAll(`.match-formula-btn-${shapeKey}`).forEach(b => {
+                        if (b.dataset.formula === chosenFormula) {
+                            b.classList.remove('border-indigo-600', 'bg-indigo-50');
+                            b.classList.add('border-rose-500', 'bg-rose-50');
+                        }
+                    });
+                }
+            });
+
+            if (!allCorrect) {
+                STATE.step2Attempts++;
+                requestHint(2);
+                showToast('標紅的公式不正確喔（注意別選成周界公式），請重新點選！', 'warn');
+                return;
+            }
+
+            showToast('太棒了！兩個基本圖形的面積公式全部配對正確！', 'success');
+            document.getElementById('step2Card').classList.add('hidden');
+            document.getElementById('step3Card').classList.remove('hidden');
+            updateProgressIndicator(3);
+        }
+
+        // -------------------- 9. 步驟三：扇形比例修正 --------------------
+        function selectFraction(frac) {
+            const correctFrac = STATE.currentQuestion.fraction;
+
+            document.querySelectorAll('.frac-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'bg-indigo-50', 'ring-2', 'ring-indigo-300', 'border-rose-500', 'bg-rose-50');
+                btn.classList.add('border-slate-200', 'bg-slate-50');
+            });
+
+            const clickedBtn = document.getElementById(`frac-${frac}`);
+
+            if (frac !== correctFrac) {
+                STATE.step3Attempts++;
+                clickedBtn.classList.remove('border-slate-200', 'bg-slate-50');
+                clickedBtn.classList.add('border-rose-500', 'bg-rose-50');
+                requestHint(3);
+                showToast(`再細心觀察一下圖形喔！這個圓形部分不是 ${frac} 圓，請查看提示！`, 'warn');
+                document.getElementById('formulaCorrectionBox').classList.add('hidden');
+                const btn3 = document.getElementById('btnConfirmStep3');
+                btn3.disabled = true;
+                btn3.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-slate-200 text-slate-400 cursor-not-allowed';
+                return;
+            }
+
+            STATE.selectedFraction = frac;
+            clickedBtn.classList.remove('border-slate-200', 'bg-slate-50');
+            clickedBtn.classList.add('border-indigo-600', 'bg-indigo-50', 'ring-2', 'ring-indigo-300');
+
+            document.getElementById('formulaCorrectionBox').classList.remove('hidden');
+            document.getElementById('correctedCircleFormulaText').textContent =
+                `修正後公式：半徑 × 半徑 × π × ${frac}`;
+
+            const btn3 = document.getElementById('btnConfirmStep3');
+            btn3.disabled = false;
+            btn3.className = 'w-full py-3.5 rounded-2xl font-black text-base transition bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow cursor-pointer';
+            showToast(`答對了！這是 ${frac} 圓，圓面積公式已修正！`, 'success');
+        }
+
+        function confirmStep3() {
+            if (STATE.selectedFraction !== STATE.currentQuestion.fraction) return;
+
+            buildStep4EquationUI();
+            document.getElementById('step3Card').classList.add('hidden');
+            document.getElementById('step4Card').classList.remove('hidden');
+            updateProgressIndicator(4);
+        }
+
+        // -------------------- 10. 步驟四：橫式算式與錯誤訂正重答機制 --------------------
+        function buildStep4EquationUI() {
+            const p = STATE.currentQuestion.params;
+            const container = document.getElementById('equationInputsContainer');
+            container.innerHTML = '';
+
+            let inputIndex = 0;
+            p.equationSlots.forEach(slot => {
+                if (slot.type === 'text') {
+                    const span = document.createElement('span');
+                    span.className = 'px-1 select-none';
+                    span.textContent = slot.value;
+                    container.appendChild(span);
+                } else if (slot.type === 'input') {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.inputMode = 'decimal';
+                    input.className = 'eq-input';
+                    input.dataset.slotIdx = inputIndex;
+                    input.placeholder = '?';
+                    container.appendChild(input);
+                    inputIndex++;
+                }
+            });
+        }
+
+        function parseMathInput(raw) {
+            if (!raw) return NaN;
+            const str = raw.trim();
+            if (str.includes('/')) {
+                const parts = str.split('/');
+                if (parts.length === 2) {
+                    const num = parseFloat(parts[0]);
+                    const den = parseFloat(parts[1]);
+                    if (!isNaN(num) && !isNaN(den) && den !== 0) {
+                        return num / den;
+                    }
+                }
+                return NaN;
+            }
+            return parseFloat(str);
+        }
+
+        function evaluateStep4Inputs() {
+            const p = STATE.currentQuestion.params;
+            const inputSlots = p.equationSlots.filter(s => s.type === 'input');
+            const inputEls = Array.from(document.querySelectorAll('#equationInputsContainer .eq-input'));
+            const finalAnsInput = document.getElementById('finalAnswerInput');
+            const unitSelect = document.getElementById('unitSelect');
+
+            const finalAnsRaw = finalAnsInput.value.trim();
+            const selectedUnit = unitSelect.value;
+
+            let correctSlotsCount = 0;
+            const slotStatus = new Array(inputSlots.length).fill(false);
+            const retryHints = [];
+
+            inputEls.forEach(el => el.classList.remove('correct', 'wrong'));
+
+            // 依 groupId 進行同一乘法項內的交換性質配對
+            const groups = {};
+            inputSlots.forEach((slot, idx) => {
+                const gid = slot.groupId || `single_${idx}`;
+                if (!groups[gid]) groups[gid] = [];
+                groups[gid].push({ slot, idx, el: inputEls[idx] });
+            });
+
+            Object.values(groups).forEach(items => {
+                const remainingExpected = items.map(item => ({
+                    slot: item.slot,
+                    matched: false
+                }));
+
+                // 第一輪：精準位置配對
+                items.forEach(item => {
+                    const userVal = parseMathInput(item.el.value);
+                    if (isNaN(userVal)) return;
+                    const exactMatch = remainingExpected.find(
+                        rem => !rem.matched && Math.abs(userVal - rem.slot.expected) < 0.02 && rem.slot === item.slot
+                    );
+                    if (exactMatch) {
+                        exactMatch.matched = true;
+                        slotStatus[item.idx] = true;
+                        correctSlotsCount++;
+                    }
+                });
+
+                // 第二輪：乘法交換性質任意順序配對
+                items.forEach(item => {
+                    if (slotStatus[item.idx]) return;
+                    const userVal = parseMathInput(item.el.value);
+                    if (isNaN(userVal)) return;
+                    const commMatch = remainingExpected.find(
+                        rem => !rem.matched && Math.abs(userVal - rem.slot.expected) < 0.02
+                    );
+                    if (commMatch) {
+                        commMatch.matched = true;
+                        slotStatus[item.idx] = true;
+                        correctSlotsCount++;
+                    }
+                });
+
+                // 第三輪：標綠正確格子、標紅錯誤格子，並產生不爆雷的錯因方向提示
+                items.forEach(item => {
+                    if (slotStatus[item.idx]) {
+                        item.el.classList.add('correct');
+                    } else {
+                        item.el.classList.add('wrong');
+                        const userVal = parseMathInput(item.el.value);
+                        const unmatchedTarget = remainingExpected.find(rem => !rem.matched);
+                        if (unmatchedTarget) unmatchedTarget.matched = true;
+                        const refSlot = unmatchedTarget ? unmatchedTarget.slot : item.slot;
+
+                        let specificReason = `橫式第 ${item.idx + 1} 格「${item.el.value}」有誤（提示：${refSlot.hint}）。`;
+                        if (!refSlot.isPi && !refSlot.isFrac && !isNaN(userVal) && Math.abs(userVal - p.d) < 0.02 && Math.abs(refSlot.expected - p.r) < 0.02) {
+                            specificReason = `橫式第 ${item.idx + 1} 格你填入了直徑「${item.el.value}」，但計算圓面積必須先換算成「半徑」（直徑 ÷ 2）喔！`;
+                        }
+                        retryHints.push(specificReason);
+                    }
+                });
+            });
+
+            // 檢查最終計算數值
+            const userFinalAns = parseFloat(finalAnsRaw);
+            const isAnsRight = !isNaN(userFinalAns) && Math.abs(userFinalAns - p.ans) <= 0.15;
+            if (isAnsRight) {
+                finalAnsInput.className = 'w-40 sm:w-48 h-12 px-4 text-center text-xl font-black border-2 border-emerald-500 rounded-xl bg-emerald-50 text-emerald-900 focus:outline-none';
+            } else {
+                finalAnsInput.className = 'w-40 sm:w-48 h-12 px-4 text-center text-xl font-black border-2 border-rose-500 rounded-xl bg-rose-50 text-rose-900 focus:outline-none';
+                if (correctSlotsCount === inputSlots.length) {
+                    retryHints.push(`你的橫式數據全都填對了！但最終計算結果「${finalAnsRaw}」有誤，請重新驗算乘除與加減！`);
+                } else {
+                    retryHints.push(`最終計算結果「${finalAnsRaw}」有誤，請先修正上方標紅的橫式數據後再重新計算！`);
+                }
+            }
+
+            // 檢查單位（依本題長度單位 cm 或 m 判定對應平方單位 cm² 或 m²）
+            const expectedUnit = p.areaUnit || 'cm²';
+            const isUnitRight = selectedUnit === expectedUnit;
+            if (isUnitRight) {
+                unitSelect.className = 'h-12 px-4 text-lg font-black border-2 border-emerald-500 rounded-xl bg-emerald-50 text-emerald-900 focus:outline-none';
+            } else {
+                unitSelect.className = 'h-12 px-4 text-lg font-black border-2 border-rose-500 rounded-xl bg-rose-50 text-rose-900 focus:outline-none';
+                if (selectedUnit === 'cm' || selectedUnit === 'm') {
+                    retryHints.push(`單位選擇了長度單位「${selectedUnit}」，計算面積應該選用平方單位「${expectedUnit}」喔！`);
+                } else {
+                    retryHints.push(`單位選擇了「${selectedUnit}」，但本題的長度單位是「${p.unit}」，面積單位應對應為「${expectedUnit}」喔！`);
+                }
+            }
+
+            const allPerfect = (correctSlotsCount === inputSlots.length) && isAnsRight && isUnitRight;
+
+            return {
+                allPerfect,
+                correctSlotsCount,
+                totalSlots: inputSlots.length,
+                isAnsRight,
+                userFinalAns,
+                isUnitRight,
+                selectedUnit,
+                expectedUnit,
+                retryHints
+            };
+        }
+
+        function submitAndGrade() {
+            const inputEls = Array.from(document.querySelectorAll('#equationInputsContainer .eq-input'));
+            for (let el of inputEls) {
+                if (el.value.trim() === '') {
+                    showToast('請把橫式中的所有空格都填上數字喔！', 'warn');
+                    el.focus();
+                    return;
+                }
+            }
+
+            const finalAnsRaw = document.getElementById('finalAnswerInput').value.trim();
+            const selectedUnit = document.getElementById('unitSelect').value;
+
+            if (finalAnsRaw === '') {
+                showToast('請輸入最終計算出的面積數值！', 'warn');
+                document.getElementById('finalAnswerInput').focus();
+                return;
+            }
+            if (!selectedUnit) {
+                showToast('請從下拉選單選擇正確的單位！', 'warn');
+                document.getElementById('unitSelect').focus();
+                return;
+            }
+
+            const evalResult = evaluateStep4Inputs();
+
+            // 有任何錯誤時，只標紅錯項並說明錯因方向（絕不直接顯示正確答案），允許學生修改重答
+            if (!evalResult.allPerfect) {
+                STATE.step4Attempts++;
+                const retryBox = document.getElementById('step4RetryFeedbackBox');
+                const retryList = document.getElementById('step4RetryHintsList');
+                const badge = document.getElementById('retryCountBadge');
+                const submitBtn = document.getElementById('btnSubmitStep4');
+
+                badge.textContent = `第 ${STATE.step4Attempts} 次訂正`;
+                retryList.innerHTML = evalResult.retryHints
+                    .map(msg => `<li class="flex items-start gap-2"><span class="text-rose-600 font-black">✗</span><span>${msg}</span></li>`)
+                    .join('');
+                retryBox.classList.remove('hidden');
+                submitBtn.innerHTML = '<span>🔄 修改完成，重新核對答案</span>';
+
+                showToast('部分項目需要訂正！已標紅錯項並保留填對的格子，請修改後再核對！', 'warn');
+                retryBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                return;
+            }
+
+            finalizeChallenge(evalResult);
+        }
+
+        function forceFinishAndShowSolution() {
+            const evalResult = evaluateStep4Inputs();
+            finalizeChallenge(evalResult);
+        }
+
+        function finalizeChallenge(evalResult) {
+            const q = STATE.currentQuestion;
+            const p = q.params;
+
+            STATE.isGraded = true;
+            if (STATE.timerInterval) clearInterval(STATE.timerInterval);
+
+            const step1Score = Math.max(10, 20 - STATE.step1Attempts * 5);
+            const step2Score = Math.max(10, 20 - STATE.step2Attempts * 5);
+            const step3Score = Math.max(8, 15 - STATE.step3Attempts * 4);
+
+            const rawEqScore = Math.round((evalResult.correctSlotsCount / evalResult.totalSlots) * 20);
+            const rawAnsScore = evalResult.isAnsRight ? 15 : 0;
+            const rawUnitScore = evalResult.isUnitRight ? 10 : 0;
+            const retryPenalty = Math.min(10, STATE.step4Attempts * 2);
+            const step4TotalRaw = Math.max(0, rawEqScore + rawAnsScore + rawUnitScore - retryPenalty);
+
+            const accuracyScore = Math.min(100, step1Score + step2Score + step3Score + step4TotalRaw);
+            const speedBonus = calculateSpeedBonus(STATE.elapsedSeconds, accuracyScore);
+            const totalScore = accuracyScore + speedBonus;
+
+            STATE.cumulativeScore += totalScore;
+            document.getElementById('cumulativeScoreDisplay').textContent = `${STATE.cumulativeScore} 分`;
+
+            // 切換至步驟 5 結算畫面
+            document.getElementById('step4Card').classList.add('hidden');
+            document.getElementById('step5Card').classList.remove('hidden');
+            updateProgressIndicator(5);
+
+            document.getElementById('finalScoreDisplay').textContent = totalScore;
+            document.getElementById('timeBonusSubBadge').textContent = `準確度 ${accuracyScore} 分 ＋ 速度獎勵 +${speedBonus} 分（用時 ${formatDuration(STATE.elapsedSeconds)}）`;
+
+            if (evalResult.allPerfect && STATE.step4Attempts === 0) {
+                document.getElementById('resultHeadline').textContent = '🎉 一次全對！太厲害了！';
+                document.getElementById('resultSubline').textContent = '你的觀察力與計算能力都滿分，成績已即時同步至全班英雄榜！';
+            } else if (evalResult.allPerfect) {
+                document.getElementById('resultHeadline').textContent = '👏 訂正成功，全部答對！';
+                document.getElementById('resultSubline').textContent = '透過細心檢查成功完成挑戰，成績已即時同步至全班英雄榜！';
+            } else {
+                document.getElementById('resultHeadline').textContent = '📖 本題已完成，一起來回顧詳解！';
+                document.getElementById('resultSubline').textContent = '看看下方的標準算式與未訂正項目回顧，下一題一定能拿滿分！';
+            }
+
+            // 渲染分項得分明細
+            const breakdownList = document.getElementById('scoreBreakdownList');
+            breakdownList.innerHTML = `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+                    <span class="font-bold text-slate-700">步驟 1：動手操作與圖形關係</span>
+                    <span class="font-black text-blue-700">${step1Score} / 20 分</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+                    <span class="font-bold text-slate-700">步驟 2：基本圖形辨認與面積公式配對</span>
+                    <span class="font-black text-blue-700">${step2Score} / 20 分</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+                    <span class="font-bold text-slate-700">步驟 3：扇形比例修正</span>
+                    <span class="font-black text-blue-700">${step3Score} / 15 分</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+                    <span class="font-bold text-slate-700">步驟 4：橫式數據、計算結果與單位</span>
+                    <span class="font-black text-blue-700">${step4TotalRaw} / 45 分</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm">
+                    <span class="font-bold text-amber-900">⚡ 完成速度獎勵（用時 ${formatDuration(STATE.elapsedSeconds)}）</span>
+                    <span class="font-black text-amber-700">+${speedBonus} / 20 分</span>
+                </div>
+            `;
+
+            // 若未完全訂正，顯示未訂正項目回顧
+            const diagBox = document.getElementById('errorDiagnosticsBox');
+            const diagList = document.getElementById('errorDiagnosticsList');
+            if (!evalResult.allPerfect && evalResult.retryHints.length > 0) {
+                diagList.innerHTML = evalResult.retryHints
+                    .map(h => `<li class="flex items-start gap-2"><span class="text-rose-600 font-black">•</span><span>${h}</span></li>`)
+                    .join('');
+                diagBox.classList.remove('hidden');
+            } else {
+                diagBox.classList.add('hidden');
+            }
+
+            // 渲染標準算式與詳解
+            const solBox = document.getElementById('officialSolutionBox');
+            solBox.innerHTML = p.solutionLines.map(line => `<div>${line}</div>`).join('');
+
+            // 同步寫入全班即時排行榜
+            saveRecordToLeaderboard({
+                classNo: STATE.studentClassNo,
+                name: STATE.studentName,
+                questionTitle: q.title,
+                accuracyScore: accuracyScore,
+                speedBonus: speedBonus,
+                score: totalScore,
+                seconds: STATE.elapsedSeconds,
+                timestamp: Date.now()
+            });
+        }
+
+        // -------------------- 11. 全班連線即時同步排行榜系統（Firestore + localStorage 備援） --------------------
+        const STORAGE_KEY = 'hk_p6_circle_area_leaderboard_v5';
+
+        function getLocalFallbackData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+
+            const seed = [
+                { classNo: '6A 01', name: '陳子軒', questionTitle: '正方形減去 1/4 圓', accuracyScore: 100, speedBonus: 20, score: 120, seconds: 48, timestamp: Date.now() - 3600000 },
+                { classNo: '6B 12', name: '林嘉欣', questionTitle: '3/4 圓拼合正方形', accuracyScore: 100, speedBonus: 20, score: 120, seconds: 56, timestamp: Date.now() - 7200000 },
+                { classNo: '6A 08', name: '黃浩然', questionTitle: '長方形拼合半圓', accuracyScore: 95, speedBonus: 18, score: 113, seconds: 74, timestamp: Date.now() - 10800000 }
+            ];
+            saveLocalFallbackList(seed);
+            return seed;
+        }
+
+        function saveLocalFallbackList(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {}
+        }
+
+        async function saveRecordToLeaderboard(record) {
+            // 1. 優先同步寫入全班雲端資料庫
+            if (CLOUD_STATE.enabled && CLOUD_STATE.user && CLOUD_STATE.db) {
+                try {
+                    const colRef = collection(CLOUD_STATE.db, 'artifacts', CLOUD_STATE.appId, 'public', 'data', 'leaderboard');
+                    await addDoc(colRef, record);
+                    return;
+                } catch (err) {
+                    // 寫入失敗時優雅降級至本機儲存
+                }
+            }
+
+            // 2. 本機備援儲存
+            const list = getLocalFallbackData();
+            list.push(record);
+            list.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return a.seconds - b.seconds;
+            });
+            const trimmed = list.slice(0, 50);
+            saveLocalFallbackList(trimmed);
+            CLOUD_STATE.records = trimmed;
+            renderLeaderboards();
+        }
+
+        function extractClassPrefix(classNoStr) {
+            if (!classNoStr) return '其他';
+            const match = classNoStr.trim().match(/^([0-9]+[A-Za-z]+)/);
+            return match ? match[1].toUpperCase() : classNoStr.trim().split(/\s+/)[0].toUpperCase();
+        }
+
+        function setLeaderboardClassFilter(filterVal) {
+            CLOUD_STATE.selectedClassFilter = filterVal;
+            renderLeaderboards();
+        }
+
+        function toggleTeacherClearBox() {
+            const box = document.getElementById('teacherClearBox');
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) {
+                document.getElementById('teacherAdminPwd').focus();
+            }
+        }
+
+        async function confirmClearAllLeaderboard() {
+            const pwdInput = document.getElementById('teacherAdminPwd');
+            if (pwdInput.value.trim() !== '1234') {
+                showToast('老師管理密碼不正確！（預設密碼為 1234）', 'warn');
+                pwdInput.value = '';
+                pwdInput.focus();
+                return;
+            }
+
+            pwdInput.value = '';
+            document.getElementById('teacherClearBox').classList.add('hidden');
+
+            if (CLOUD_STATE.enabled && CLOUD_STATE.user && CLOUD_STATE.db) {
+                try {
+                    const colRef = collection(CLOUD_STATE.db, 'artifacts', CLOUD_STATE.appId, 'public', 'data', 'leaderboard');
+                    const snap = await getDocs(colRef);
+                    const deleteTasks = [];
+                    snap.forEach((docSnap) => {
+                        deleteTasks.push(deleteDoc(doc(CLOUD_STATE.db, 'artifacts', CLOUD_STATE.appId, 'public', 'data', 'leaderboard', docSnap.id)));
+                    });
+                    await Promise.all(deleteTasks);
+                    showToast('已清空全班雲端排行榜紀錄！', 'success');
+                    return;
+                } catch (err) {
+                    showToast('清空雲端紀錄時發生網路錯誤，已清空本機紀錄。', 'warn');
+                }
+            }
+
+            saveLocalFallbackList([]);
+            CLOUD_STATE.records = [];
+            renderLeaderboards();
+            showToast('已清空排行榜紀錄！', 'success');
+        }
+
+        function renderLeaderboards() {
+            const allList = CLOUD_STATE.records || [];
+
+            // 1. 登入畫面右側 Top 8 預覽
+            const welcomeContainer = document.getElementById('welcomeLeaderboardList');
+            if (welcomeContainer) {
+                if (allList.length === 0) {
+                    welcomeContainer.innerHTML = `<div class="text-center text-sm text-slate-400 py-8 font-bold">目前尚無挑戰紀錄，快來搶佔全班第一名！</div>`;
+                } else {
+                    welcomeContainer.innerHTML = allList.slice(0, 8).map((item, idx) => {
+                        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                        const acc = item.accuracyScore !== undefined ? item.accuracyScore : Math.min(100, item.score);
+                        const spd = item.speedBonus !== undefined ? item.speedBonus : Math.max(0, item.score - acc);
+                        const clsDisplay = item.classNo || '';
+                        const isMe = STATE.studentName && item.name === STATE.studentName && clsDisplay === STATE.studentClassNo;
+                        return `
+                            <div class="flex items-center justify-between p-3 rounded-2xl ${isMe ? 'bg-blue-50 border-2 border-blue-400' : idx < 3 ? 'bg-amber-50/80 border border-amber-200/70' : 'bg-slate-50 border border-slate-100'}">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-7 h-7 rounded-full bg-white shadow-sm flex items-center justify-center font-black text-sm">${medal}</span>
+                                    <div>
+                                        <div class="font-black text-slate-800 text-sm flex items-center gap-1.5">
+                                            <span>${clsDisplay} ${item.name}</span>
+                                            ${isMe ? '<span class="text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded">你</span>' : ''}
+                                        </div>
+                                        <div class="text-xs text-slate-500">${item.questionTitle} • 用時 ${formatDuration(item.seconds)}</div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="font-black text-blue-700 text-base">${item.score}分</div>
+                                    <div class="text-[11px] font-bold text-indigo-600">${acc} + ⚡${spd}</div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // 2. 動態更新班別篩選按鈕列
+            const filterContainer = document.getElementById('classFilterContainer');
+            if (filterContainer) {
+                const classSet = new Set();
+                allList.forEach(item => {
+                    const prefix = extractClassPrefix(item.classNo);
+                    if (prefix) classSet.add(prefix);
+                });
+                const classes = Array.from(classSet).sort();
+                let buttonsHtml = `<span class="text-xs font-black text-slate-600 mr-1">篩選班別：</span>`;
+                buttonsHtml += `<button type="button" onclick="setLeaderboardClassFilter('ALL')" class="px-3 py-1 rounded-lg text-xs font-black transition ${CLOUD_STATE.selectedClassFilter === 'ALL' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}">全部班別</button>`;
+                classes.forEach(cls => {
+                    const active = CLOUD_STATE.selectedClassFilter === cls;
+                    buttonsHtml += `<button type="button" onclick="setLeaderboardClassFilter('${cls}')" class="px-3 py-1 rounded-lg text-xs font-black transition ${active ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}">${cls}</button>`;
+                });
+                filterContainer.innerHTML = buttonsHtml;
+            }
+
+            // 3. 篩選並渲染全班英雄榜表格
+            const filteredList = CLOUD_STATE.selectedClassFilter === 'ALL'
+                ? allList
+                : allList.filter(item => extractClassPrefix(item.classNo) === CLOUD_STATE.selectedClassFilter);
+
+            const countLabel = document.getElementById('leaderboardCountLabel');
+            if (countLabel) countLabel.textContent = `共 ${filteredList.length} 筆紀錄`;
+
+            const modalBody = document.getElementById('modalLeaderboardBody');
+            if (modalBody) {
+                if (filteredList.length === 0) {
+                    modalBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">此篩選條件下尚無成績紀錄</td></tr>`;
+                } else {
+                    modalBody.innerHTML = filteredList.map((item, idx) => {
+                        const medal = idx === 0 ? '🥇 1' : idx === 1 ? '🥈 2' : idx === 2 ? '🥉 3' : `${idx + 1}`;
+                        const acc = item.accuracyScore !== undefined ? item.accuracyScore : Math.min(100, item.score);
+                        const spd = item.speedBonus !== undefined ? item.speedBonus : Math.max(0, item.score - acc);
+                        const clsDisplay = item.classNo || '';
+                        const isMe = STATE.studentName && item.name === STATE.studentName && clsDisplay === STATE.studentClassNo;
+                        return `
+                            <tr class="${isMe ? 'bg-blue-50/90 font-bold' : idx < 3 ? 'bg-amber-50/40 font-bold' : ''}">
+                                <td class="py-3 px-2 font-black text-slate-700">${medal}</td>
+                                <td class="py-3 px-2 font-bold text-slate-800">
+                                    <span>${clsDisplay} ${item.name}</span>
+                                    ${isMe ? '<span class="ml-1.5 text-[10px] bg-blue-600 text-white px-1.5 py-0.5 rounded font-black">你自己</span>' : ''}
+                                </td>
+                                <td class="py-3 px-2 text-xs text-slate-500">${item.questionTitle}</td>
+                                <td class="py-3 px-2 text-right font-mono text-xs text-slate-600">${formatDuration(item.seconds)}</td>
+                                <td class="py-3 px-2 text-right text-xs font-bold text-indigo-600">${acc} ＋ ⚡${spd}</td>
+                                <td class="py-3 px-2 text-right font-black text-blue-700">${item.score} 分</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function toggleLeaderboardModal() {
+            const modal = document.getElementById('leaderboardModal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                renderLeaderboards();
+            }
+        }
+
+        // -------------------- 12. 自訂 Toast 提示通知 --------------------
+        let toastTimeout = null;
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toastBox');
+            const content = document.getElementById('toastContent');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMsg');
+
+            text.textContent = msg;
+            if (type === 'success') {
+                content.className = 'px-5 py-3 rounded-2xl shadow-xl font-bold text-white text-sm sm:text-base flex items-center gap-2 bg-emerald-600';
+                icon.textContent = '✅';
+            } else if (type === 'warn') {
+                content.className = 'px-5 py-3 rounded-2xl shadow-xl font-bold text-white text-sm sm:text-base flex items-center gap-2 bg-rose-600';
+                icon.textContent = '⚠️';
+            } else {
+                content.className = 'px-5 py-3 rounded-2xl shadow-xl font-bold text-white text-sm sm:text-base flex items-center gap-2 bg-slate-800';
+                icon.textContent = '💡';
+            }
+
+            box.classList.remove('opacity-0', '-translate-y-4');
+            box.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', '-translate-y-4');
+            }, 3200);
+        }
+
+        // -------------------- 13. 安全啟動與 iPad 事件綁定 --------------------
+        // 將 HTML onclick 需要呼叫的函式掛載至全域 window
+        window.startChallenge = startChallenge;
+        window.confirmNewQuestion = confirmNewQuestion;
+        window.startNextRandomQuestion = startNextRandomQuestion;
+        window.resetCanvasInteraction = resetCanvasInteraction;
+        window.requestHint = requestHint;
+        window.selectStrategyRelation = selectStrategyRelation;
+        window.confirmStep1 = confirmStep1;
+        window.toggleShapeOption = toggleShapeOption;
+        window.confirmShapeSelection = confirmShapeSelection;
+        window.selectMatchedFormula = selectMatchedFormula;
+        window.confirmFormulaMatching = confirmFormulaMatching;
+        window.selectFraction = selectFraction;
+        window.confirmStep3 = confirmStep3;
+        window.submitAndGrade = submitAndGrade;
+        window.forceFinishAndShowSolution = forceFinishAndShowSolution;
+        window.toggleLeaderboardModal = toggleLeaderboardModal;
+        window.setLeaderboardClassFilter = setLeaderboardClassFilter;
+        window.toggleTeacherClearBox = toggleTeacherClearBox;
+        window.confirmClearAllLeaderboard = confirmClearAllLeaderboard;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            canvas = document.getElementById('geoCanvas');
+            if (canvas) {
+                ctx = canvas.getContext('2d');
+                canvas.addEventListener('mousedown', handlePointerDown);
+                canvas.addEventListener('mousemove', handlePointerMove);
+                window.addEventListener('mouseup', handlePointerUp);
+
+                canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+                canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+                window.addEventListener('touchend', handlePointerUp);
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+            window.addEventListener('orientationchange', () => {
+                setTimeout(resizeCanvas, 200);
+            });
+
+            initCloudSync();
+        });
+    </script>
+</body>
+</html>
